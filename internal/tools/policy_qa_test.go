@@ -76,9 +76,9 @@ func TestInstallPollFailFast(t *testing.T) {
 	if isErr || !strings.Contains(msg, "still in progress") || !strings.Contains(msg, `"pulling"`) {
 		t.Errorf("unknown status: isErr=%v %q", isErr, msg)
 	}
-	msg, isErr, _ = installSeq(t, 30*time.Millisecond, "exited")
-	if isErr || !strings.Contains(msg, "still in progress") {
-		t.Errorf("exited is not a failure until confirmed live: isErr=%v %q", isErr, msg)
+	msg, isErr, d = installSeq(t, 10*time.Second, "exited")
+	if !isErr || d > time.Second || !strings.Contains(msg, `status "exited" on 3 consecutive checks`) {
+		t.Errorf("sustained exited fails fast: isErr=%v d=%s %q", isErr, d, msg)
 	}
 	msg, isErr, _ = installSeq(t, 30*time.Millisecond, "-")
 	if isErr || !strings.Contains(msg, "not yet listed") {

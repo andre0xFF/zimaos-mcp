@@ -87,10 +87,10 @@ const (
 const failConfirm = 3
 
 // installFailedStatuses are appgrid statuses that mean an install failed. Unknown
-// statuses keep waiting, so a missing entry only costs speed. "exited" is left out until
-// a live ZimaOS run shows a healthy install never reports it on consecutive checks
-// (OUTS-189); add it here once confirmed.
-var installFailedStatuses = map[string]bool{"error": true, "failed": true, "dead": true}
+// statuses keep waiting, so a missing entry only costs speed. "exited" counts as failed
+// only because poll requires failConfirm consecutive readings; a transient "exited"
+// during a restart resets the count. Confirm the live vocabulary when possible (OUTS-189).
+var installFailedStatuses = map[string]bool{"error": true, "failed": true, "dead": true, "exited": true}
 
 // doneWhen adapts a done predicate to a classifier that never fails.
 func doneWhen(done func(string) bool) func(string) pollResult {
