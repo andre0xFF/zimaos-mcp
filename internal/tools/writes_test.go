@@ -1,4 +1,4 @@
-package main
+package tools
 
 import (
 	"context"
@@ -28,7 +28,7 @@ func authed(next http.HandlerFunc) http.HandlerFunc {
 }
 
 func TestInstallComposeHappyPath(t *testing.T) {
-	var polls int32
+	var polls atomic.Int32
 	var posted string
 	w, closeFn := newWriter(authed(func(rw http.ResponseWriter, r *http.Request) {
 		switch {
@@ -37,7 +37,7 @@ func TestInstallComposeHappyPath(t *testing.T) {
 			posted = string(b)
 			rw.Write([]byte(`{"data":"ok"}`))
 		case r.URL.Path == appgridPath:
-			n := atomic.AddInt32(&polls, 1)
+			n := polls.Add(1)
 			if n == 1 {
 				rw.Write([]byte(`{"data":[{"name":"other","status":"stopped"}]}`))
 				return
@@ -63,14 +63,14 @@ func TestInstallComposeHappyPath(t *testing.T) {
 }
 
 func TestInstallTimeout(t *testing.T) {
-	var posted int32
+	var posted atomic.Int32
 	w, closeFn := newWriter(authed(func(rw http.ResponseWriter, r *http.Request) {
 		if r.Method == "POST" {
-			atomic.StoreInt32(&posted, 1)
+			posted.Store(1)
 			rw.Write([]byte(`{}`))
 			return
 		}
-		if atomic.LoadInt32(&posted) == 0 {
+		if posted.Load() == 0 {
 			rw.Write([]byte(`{"data":[]}`))
 			return
 		}
@@ -103,20 +103,20 @@ func TestWriteTimeoutParsing(t *testing.T) {
 		"": 120 * time.Second, "5m": 5 * time.Minute, "300s": 300 * time.Second,
 		"abc": 120 * time.Second, "0": 120 * time.Second, "-5s": 120 * time.Second,
 	} {
-		if got := writeTimeout(in); got != want {
-			t.Errorf("writeTimeout(%q) = %s, want %s", in, got, want)
+		if got := ParseWriteTimeout(in); got != want {
+			t.Errorf("ParseWriteTimeout(%q) = %s, want %s", in, got, want)
 		}
 	}
 }
 
 func TestProgressNotifications(t *testing.T) {
-	var polls int32
+	var polls atomic.Int32
 	c, srv := newClient(authed(func(rw http.ResponseWriter, r *http.Request) {
 		if r.Method == "POST" {
 			rw.Write([]byte(`{}`))
 			return
 		}
-		if atomic.AddInt32(&polls, 1) < 3 {
+		if polls.Add(1) < 3 {
 			rw.Write([]byte(`{"data":[]}`))
 			return
 		}
@@ -124,15 +124,15 @@ func TestProgressNotifications(t *testing.T) {
 	}))
 	defer srv.Close()
 	s := mcp.NewServer(&mcp.Implementation{Name: "t", Version: "0"}, nil)
-	addWritesPoll(s, c, 5*time.Second, time.Millisecond)
+	registerWrites(s, &writer{c: c, timeout: 5 * time.Second, pollEvery: time.Millisecond})
 	ct, st := mcp.NewInMemoryTransports()
 	ctx := context.Background()
 	if _, err := s.Connect(ctx, st, nil); err != nil {
 		t.Fatal(err)
 	}
-	var got int32
+	var got atomic.Int32
 	cs, err := mcp.NewClient(&mcp.Implementation{Name: "c", Version: "0"}, &mcp.ClientOptions{
-		ProgressNotificationHandler: func(context.Context, *mcp.ProgressNotificationClientRequest) { atomic.AddInt32(&got, 1) },
+		ProgressNotificationHandler: func(context.Context, *mcp.ProgressNotificationClientRequest) { got.Add(1) },
 	}).Connect(ctx, ct, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -145,10 +145,10 @@ func TestProgressNotifications(t *testing.T) {
 		t.Fatalf("%v %v", err, res)
 	}
 	deadline := time.Now().Add(2 * time.Second)
-	for atomic.LoadInt32(&got) == 0 && time.Now().Before(deadline) {
+	for got.Load() == 0 && time.Now().Before(deadline) {
 		time.Sleep(5 * time.Millisecond)
 	}
-	if atomic.LoadInt32(&got) == 0 {
+	if got.Load() == 0 {
 		t.Fatal("no progress notification received")
 	}
 }
@@ -338,7 +338,7 @@ func TestWriteToolsRegistration(t *testing.T) {
 	if got := toolNames(t, func(s *mcp.Server) { addVersion(s, c) }); got["zimaos_app_remove"] != nil || got["zimaos_app_install_compose"] != nil {
 		t.Fatal("write tools registered without opt-in")
 	}
-	got := toolNames(t, func(s *mcp.Server) { addWrites(s, c, time.Second) })
+	got := toolNames(t, func(s *mcp.Server) { addWrites(s, c, time.Second, false) })
 	for _, n := range []string{"zimaos_app_install_compose", "zimaos_app_install_store", "zimaos_app_remove", "zimaos_app_control"} {
 		if got[n] == nil {
 			t.Errorf("%s missing", n)
@@ -364,7 +364,7 @@ func TestStoreComposeUnwrapsComposeKey(t *testing.T) {
 }
 
 func controlServer(t *testing.T, statuses []string, puts *[]string, reqs *int32) http.HandlerFunc {
-	var polls int32
+	var polls atomic.Int32
 	return authed(func(rw http.ResponseWriter, r *http.Request) {
 		atomic.AddInt32(reqs, 1)
 		if r.Method == "PUT" {
@@ -376,7 +376,7 @@ func controlServer(t *testing.T, statuses []string, puts *[]string, reqs *int32)
 			rw.Write([]byte(`{}`))
 			return
 		}
-		i := int(atomic.AddInt32(&polls, 1)) - 1
+		i := int(polls.Add(1)) - 1
 		if i >= len(statuses) {
 			i = len(statuses) - 1
 		}
@@ -449,5 +449,59 @@ func TestControlTimeoutInProgress(t *testing.T) {
 	res, _, _ := w.control(context.Background(), "my-app", "start", nil)
 	if res.IsError || !strings.Contains(resultText(t, res), "still in progress") {
 		t.Fatalf("got %v", resultText(t, res))
+	}
+}
+
+func appgridWriter(body string) (*writer, func()) {
+	return newWriter(authed(func(rw http.ResponseWriter, r *http.Request) {
+		if r.Method != "GET" {
+			rw.Write([]byte(`{}`))
+			return
+		}
+		rw.Write([]byte(body))
+	}), 100*time.Millisecond)
+}
+
+func TestAppgridDriftFailsLoudly(t *testing.T) {
+	w, closeFn := appgridWriter(`{"data":[{"name":"my-app","state":"running"}]}`)
+	defer closeFn()
+	for name, fn := range map[string]func() (*mcp.CallToolResult, any, error){
+		"remove": func() (*mcp.CallToolResult, any, error) { return w.remove(context.Background(), "my-app", false, nil) },
+		"control": func() (*mcp.CallToolResult, any, error) {
+			return w.control(context.Background(), "my-app", "stop", nil)
+		},
+	} {
+		res, _, _ := fn()
+		msg := resultText(t, res)
+		if !res.IsError || !strings.Contains(msg, "unexpected appgrid shape") || !strings.Contains(msg, "name, state") {
+			t.Fatalf("%s: %v %q", name, res.IsError, msg)
+		}
+		if strings.Contains(msg, "running") || strings.Contains(msg, "removed") {
+			t.Fatalf("%s leaked value or claimed removal: %q", name, msg)
+		}
+	}
+}
+
+func TestAppStatusShapeErrors(t *testing.T) {
+	for name, body := range map[string]string{
+		"item without name": `{"data":[{"title":"x","status":"running"}]}`,
+		"data missing":      `{"apps":[]}`,
+		"data not array":    `{"data":{"list":[]}}`,
+	} {
+		w, closeFn := appgridWriter(body)
+		_, err := w.appStatus(context.Background(), "my-app")
+		closeFn()
+		if err == nil || !strings.Contains(err.Error(), "unexpected appgrid shape") {
+			t.Fatalf("%s: err=%v", name, err)
+		}
+	}
+}
+
+func TestAppStatusAbsentIsNotError(t *testing.T) {
+	w, closeFn := appgridWriter(`{"data":[{"name":"other","status":"running"}]}`)
+	defer closeFn()
+	st, err := w.appStatus(context.Background(), "my-app")
+	if err != nil || st != "" {
+		t.Fatalf("st=%q err=%v", st, err)
 	}
 }
