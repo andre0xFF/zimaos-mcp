@@ -31,8 +31,8 @@ x-casaos:
       MCP server exposing the ZimaOS API (hardware, storage, apps) to any MCP client over streamable HTTP at /mcp.
       The app has no web interface; the open button only shows a health check.
   category: Developer
-  author: zimaos-mcp
-  developer: zimaos-mcp
+  author: André Fonseca
+  developer: André Fonseca
   version: 0.1.0
   architectures:
     - amd64
