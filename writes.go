@@ -7,7 +7,9 @@ import (
 	"fmt"
 	"log"
 	"net/url"
+	"os"
 	"regexp"
+	"strings"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -30,6 +32,19 @@ type writer struct {
 	c         *client
 	timeout   time.Duration
 	pollEvery time.Duration
+	// allowPrivileged disables checkCompose for zimaos_app_install_compose.
+	allowPrivileged bool
+}
+
+// installCompose applies the compose safety policy, then installs. Store installs
+// call install directly and are exempt.
+func (w *writer) installCompose(ctx context.Context, composeYAML []byte, progress func(string)) (*mcp.CallToolResult, any, error) {
+	if !w.allowPrivileged {
+		if v := checkCompose(composeYAML); len(v) > 0 {
+			return fail(fmt.Errorf("compose rejected by safety policy: %s; %s", strings.Join(v, "; "), bypassHint))
+		}
+	}
+	return w.install(ctx, composeYAML, progress)
 }
 
 // appStatus returns the appgrid status of the named app ("" if absent).
@@ -251,13 +266,13 @@ func addWrites(s *mcp.Server, c *client, timeout time.Duration) {
 }
 
 func addWritesPoll(s *mcp.Server, c *client, timeout, every time.Duration) {
-	w := &writer{c: c, timeout: timeout, pollEvery: every}
+	w := &writer{c: c, timeout: timeout, pollEvery: every, allowPrivileged: os.Getenv("ZIMAOS_ALLOW_PRIVILEGED") == "1"}
 	f := boolPtr(false)
 	mcp.AddTool(s, &mcp.Tool{Name: "zimaos_app_install_compose",
-		Description: "Install an app from compose YAML, then wait until it is running. Fails if the name already exists. On timeout the install is still in progress: check zimaos_apps, do not resubmit.",
+		Description: "Install an app from compose YAML, then wait until it is running. Fails if the name already exists. Rejects privileged containers, host pid/ipc, cap_add, devices, volumes_from and sensitive bind mounts (/, /etc, /root, /boot, docker.sock). On timeout the install is still in progress: check zimaos_apps, do not resubmit.",
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: f}},
 		func(ctx context.Context, req *mcp.CallToolRequest, a installComposeArgs) (*mcp.CallToolResult, any, error) {
-			return w.install(ctx, []byte(a.YAML), progressFn(ctx, req))
+			return w.installCompose(ctx, []byte(a.YAML), progressFn(ctx, req))
 		})
 	mcp.AddTool(s, &mcp.Tool{Name: "zimaos_app_install_store",
 		Description: "Install an app from the ZimaOS app store by store_app_id, then wait until it is running. Fails if the name already exists. On timeout the install is still in progress: check zimaos_apps, do not resubmit.",
