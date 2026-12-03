@@ -14,6 +14,26 @@ const storeFixture = `{"data":{"installed":["petio"],"list":{
 "nextcloud":{"title":{"de_de":"Nextcloud DE","fr_fr":"x"},"tagline":{"en_us":"Cloud"},"category":"Cloud","port_map":80},
 "zeta":{"title":{"en_us":"Zeta"},"tagline":{"en_us":"Mentions PETIO here"},"category":"Misc"}}}}`
 
+// storeFixtureLive mirrors the live ZimaOS shape: data.list is an array of
+// app objects, installed lists ids, and a sort key is present.
+const storeFixtureLive = `{"data":{"installed":["petio"],"sort":["petio","nextcloud"],"list":[
+{"store_app_id":"petio","title":{"en_us":"Petio"},"tagline":{"en_us":"Request manager"},"category":"Media","port_map":"7777"},
+{"id":"nextcloud","title":{"de_de":"Nextcloud DE"},"tagline":{"en_us":"Cloud"},"category":"Cloud","port_map":80}]}}`
+
+func TestStoreAppsLiveShape(t *testing.T) {
+	out, isErr := runStore(t, storeFixtureLive, "")
+	if isErr {
+		t.Fatal(out)
+	}
+	if !strings.Contains(out, `"store_app_id":"petio","title":"Petio","category":"Media","tagline":"Request manager","port":"7777","installed":true`) ||
+		!strings.Contains(out, `"store_app_id":"nextcloud","title":"Nextcloud DE"`) {
+		t.Errorf("live shape: %s", out)
+	}
+	if _, isErr := runStore(t, `{"data":{"list":[{"title":"x"}]}}`, ""); !isErr {
+		t.Error("entry without id should error")
+	}
+}
+
 func runStore(t *testing.T, raw, query string) (string, bool) {
 	t.Helper()
 	r, _, _ := storeApps([]byte(raw), query)
@@ -60,7 +80,7 @@ func TestStoreAppsCap(t *testing.T) {
 }
 
 func TestStoreAppsUnexpectedShape(t *testing.T) {
-	for _, raw := range []string{`{"data":[]}`, `{"foo":1}`, `{"data":{"apps":{}}}`, `nope`} {
+	for _, raw := range []string{`{"data":[]}`, `{"foo":1}`, `{"data":{"apps":{}}}`, `{"data":{"list":"x"}}`, `nope`} {
 		out, isErr := runStore(t, raw, "")
 		if !isErr {
 			t.Errorf("%s: want error, got %s", raw, out)
