@@ -69,8 +69,7 @@ x-casaos:
   tips:
     before_install:
       en_US: |
-        Fill in ZIMAOS_URL (e.g. http://zimaos.local), ZIMAOS_USERNAME and ZIMAOS_PASSWORD; all three are required.
-        Until they are set the app still runs, but /healthz reports "not configured" and /mcp answers 503; set them later under the app's Settings.
-        Set ZIMAOS_MCP_TOKEN to a long random string: clients must send it as `Authorization: Bearer <token>`.
-        Leave ZIMAOS_ALLOW_WRITE empty for read-only tools, or set it to 1 to enable install/remove/control tools.
-        This server is for your LAN or VPN only; never expose port 8080 to the internet.
+        - Required: ZIMAOS_URL, ZIMAOS_USERNAME, ZIMAOS_PASSWORD. You can also set them later in Settings.
+        - Set ZIMAOS_MCP_TOKEN. Clients send it as `Authorization: Bearer <token>`.
+        - Set ZIMAOS_ALLOW_WRITE to 1 to enable write tools. Leave it empty for read-only.
+        - LAN or VPN only. Never expose port 8080 to the internet.
