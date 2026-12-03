@@ -131,6 +131,10 @@ func TestInstallPollFailFast(t *testing.T) {
 	if isErr || !strings.Contains(msg, "still in progress") || !strings.Contains(msg, `"pulling"`) {
 		t.Errorf("unknown status: isErr=%v %q", isErr, msg)
 	}
+	msg, isErr, _ = installSeq(t, 30*time.Millisecond, "exited")
+	if isErr || !strings.Contains(msg, "still in progress") {
+		t.Errorf("exited is not a failure until confirmed live: isErr=%v %q", isErr, msg)
+	}
 	msg, isErr, _ = installSeq(t, 30*time.Millisecond, "-")
 	if isErr || !strings.Contains(msg, "not yet listed") {
 		t.Errorf("never listed: isErr=%v %q", isErr, msg)
