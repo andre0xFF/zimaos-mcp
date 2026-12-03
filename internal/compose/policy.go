@@ -1,17 +1,19 @@
-package main
+// Package compose holds the safety policy applied to user-supplied docker compose files.
+package compose
 
 import (
 	"fmt"
+	"maps"
 	"path"
 	"regexp"
-	"sort"
+	"slices"
 	"strings"
 
 	"gopkg.in/yaml.v3"
 )
 
-// bypassHint ends every policy rejection and names the override.
-const bypassHint = "set ZIMAOS_ALLOW_PRIVILEGED=1 to bypass"
+// BypassHint ends every policy rejection and names the override.
+const BypassHint = "set ZIMAOS_ALLOW_PRIVILEGED=1 to bypass"
 
 // protectedPaths are host trees that must not be bind-mounted: neither the path itself,
 // anything under it, nor any parent directory that contains it (so "/" and "/var" fail).
@@ -67,14 +69,14 @@ var allowedSecurityOpts = map[string]bool{
 	"no-new-privileges": true, "no-new-privileges:true": true, "no-new-privileges=true": true,
 }
 
-// checkCompose returns one message per policy violation, formatted `service "x": <rule>`
+// Check returns one message per policy violation, formatted `service "x": <rule>`
 // (sorted by service name), then `volume "x": <rule>` for top-level named volumes.
 // Compose variables (${VAR:-default}) are expanded with an empty environment first,
 // as compose would on a host without those variables, so defaults cannot hide a
 // forbidden value. A compose that cannot be parsed yields no violations here;
 // the caller's own YAML validation reports that. A compose that parses but whose
 // services or volumes are not mappings is rejected, since it cannot be checked.
-func checkCompose(composeYAML []byte) []string {
+func Check(composeYAML []byte) []string {
 	var doc map[string]any
 	if err := yaml.Unmarshal(composeYAML, &doc); err != nil {
 		return nil
@@ -120,12 +122,7 @@ func asMap(v any) (map[string]any, bool) {
 }
 
 func sortedKeys(m map[string]any) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
+	return slices.Sorted(maps.Keys(m))
 }
 
 // namedVolumeBindSource returns the host device of a local-driver named volume that
@@ -135,7 +132,7 @@ func namedVolumeBindSource(v any) (string, bool) {
 	opts, _ := m["driver_opts"].(map[string]any)
 	o, _ := opts["o"].(string)
 	dev, _ := opts["device"].(string)
-	for _, opt := range strings.Split(o, ",") {
+	for opt := range strings.SplitSeq(o, ",") {
 		if opt = strings.TrimSpace(opt); (opt == "bind" || opt == "rbind") && dev != "" {
 			return dev, true
 		}
