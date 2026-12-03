@@ -2,7 +2,7 @@ name: zimaos-mcp
 services:
   zimaos-mcp:
     # Pinned tag; keep in sync with x-casaos.version (see README release flow).
-    image: ghcr.io/andre0xff/zimaos-mcp:0.1.0
+    image: ghcr.io/andre0xff/zimaos-mcp:0.1.1
     container_name: zimaos-mcp
     restart: unless-stopped
     ports:
@@ -62,7 +62,7 @@ x-casaos:
   category: Developer
   author: André Fonseca
   developer: André Fonseca
-  version: 0.1.0
+  version: 0.1.1
   architectures:
     - amd64
     - arm64
