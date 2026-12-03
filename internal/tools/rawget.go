@@ -1,4 +1,4 @@
-package main
+package tools
 
 import (
 	"bytes"
@@ -9,6 +9,8 @@ import (
 	"net/url"
 	"strings"
 	"unicode"
+
+	"github.com/andre0xFF/zimaos-mcp/internal/zimaos"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -72,18 +74,18 @@ func rawBody(raw []byte) string {
 	return string(raw)
 }
 
-func rawGet(ctx context.Context, c *client, path string) (*mcp.CallToolResult, any, error) {
+func rawGet(ctx context.Context, c *zimaos.Client, path string) (*mcp.CallToolResult, any, error) {
 	if err := checkRawPath(path); err != nil {
 		return fail(err)
 	}
-	raw, err := c.get(ctx, path)
+	raw, err := c.Get(ctx, path)
 	if err != nil {
 		return fail(err)
 	}
 	return text(rawBody(raw)), nil, nil
 }
 
-func addRawGet(s *mcp.Server, c *client) {
+func addRawGet(s *mcp.Server, c *zimaos.Client) {
 	mcp.AddTool(s, &mcp.Tool{Name: "zimaos_api_get",
 		Description: "Debug: raw authenticated GET against the ZimaOS API. Path must start with /v1/ or /v2/. Returns the body as-is (not unwrapped), truncated at 64 KiB. Compose and user endpoints are refused.",
 		Annotations: readOnly},

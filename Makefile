@@ -5,7 +5,7 @@ VERSION ?= $(shell git describe --always --dirty 2>/dev/null || echo dev)
 .PHONY: build test cover image image-push
 
 build:
-	go build -ldflags "-X main.version=$(VERSION)" -o zimaos-mcp .
+	go build -ldflags "-X main.version=$(VERSION)" -o zimaos-mcp ./cmd/zimaos-mcp
 
 test:
 	go vet ./...
