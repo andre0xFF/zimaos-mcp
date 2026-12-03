@@ -53,7 +53,7 @@ type client struct {
 // login must be called with c.mu held; it is the only writer of c.token.
 func (c *client) login(ctx context.Context) error {
 	body, _ := json.Marshal(map[string]string{"username": c.user, "password": c.pass})
-	req, err := http.NewRequestWithContext(ctx, "POST", c.base+"/v1/users/login", bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, "POST", c.base+pathLogin, bytes.NewReader(body))
 	if err != nil {
 		return err
 	}

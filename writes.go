@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"net/url"
 	"os"
 	"regexp"
 	"strings"
@@ -15,8 +14,6 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"gopkg.in/yaml.v3"
 )
-
-const appgridPath = "/v2/app_management/web/appgrid"
 
 var nameRE = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*$`)
 
@@ -49,7 +46,7 @@ func (w *writer) installCompose(ctx context.Context, composeYAML []byte, progres
 
 // appStatus returns the appgrid status of the named app ("" if absent).
 func (w *writer) appStatus(ctx context.Context, name string) (string, error) {
-	raw, err := w.c.get(ctx, appgridPath)
+	raw, err := w.c.get(ctx, pathAppgrid)
 	if err != nil {
 		return "", err
 	}
@@ -111,7 +108,7 @@ func (w *writer) install(ctx context.Context, composeYAML []byte, progress func(
 	} else if cur != "" {
 		return fail(fmt.Errorf("app %q already installed (status %s); remove it first", doc.Name, cur))
 	}
-	if _, err := w.c.do(ctx, "POST", "/v2/app_management/compose", composeYAML, "application/yaml", ""); err != nil {
+	if _, err := w.c.do(ctx, "POST", pathCompose, composeYAML, "application/yaml", ""); err != nil {
 		return fail(err)
 	}
 	st, ok, err := w.poll(ctx, doc.Name, progress, func(s string) bool { return s == "running" })
@@ -184,7 +181,7 @@ func (w *writer) installStore(ctx context.Context, id string, progress func(stri
 	if id == "" {
 		return fail(errors.New("store_app_id is required"))
 	}
-	raw, err := w.c.do(ctx, "GET", "/v2/app_management/apps/"+url.PathEscape(id)+"/compose", nil, "", "application/yaml")
+	raw, err := w.c.do(ctx, "GET", pathStoreCompose(id), nil, "", "application/yaml")
 	if err != nil {
 		return fail(err)
 	}
@@ -203,7 +200,7 @@ func (w *writer) remove(ctx context.Context, name string, deleteData bool, progr
 	if err := validName(name); err != nil {
 		return fail(err)
 	}
-	p := fmt.Sprintf("/v2/app_management/compose/%s?delete_config_folder=%t", name, deleteData)
+	p := pathComposeApp(name) + fmt.Sprintf("?delete_config_folder=%t", deleteData)
 	if _, err := w.c.do(ctx, "DELETE", p, nil, "", ""); err != nil {
 		return fail(err)
 	}
@@ -239,7 +236,7 @@ func (w *writer) control(ctx context.Context, name, action string, progress func
 		return fail(fmt.Errorf("app %q is not installed", name))
 	}
 	body, _ := json.Marshal(action)
-	if _, err := w.c.do(ctx, "PUT", "/v2/app_management/compose/"+name+"/status", body, "application/json", ""); err != nil {
+	if _, err := w.c.do(ctx, "PUT", pathComposeStatus(name), body, "application/json", ""); err != nil {
 		return fail(err)
 	}
 	st, ok, err := w.poll(ctx, name, progress, done)

@@ -10,8 +10,6 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-var versionCandidates = []string{"/v2/zimaos/zimaos/version", "/v1/sys/version", "/v1/sys/version/current", "/v2/zimaos/info"}
-
 const versionUnavailable = "ZimaOS version is not exposed by this ZimaOS (probed: "
 
 // probeVersion returns the first candidate endpoint that answers 200.

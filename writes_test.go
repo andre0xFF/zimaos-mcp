@@ -36,7 +36,7 @@ func TestInstallComposeHappyPath(t *testing.T) {
 			b, _ := io.ReadAll(r.Body)
 			posted = string(b)
 			rw.Write([]byte(`{"data":"ok"}`))
-		case r.URL.Path == appgridPath:
+		case r.URL.Path == pathAppgrid:
 			n := atomic.AddInt32(&polls, 1)
 			if n == 1 {
 				rw.Write([]byte(`{"data":[{"name":"other","status":"stopped"}]}`))
@@ -179,9 +179,9 @@ func TestInstallStoreKeepsNetworks(t *testing.T) {
 			b, _ := io.ReadAll(r.Body)
 			posted = string(b)
 			rw.Write([]byte(`{}`))
-		case r.URL.Path == appgridPath && posted == "":
+		case r.URL.Path == pathAppgrid && posted == "":
 			rw.Write([]byte(`{"data":[]}`))
-		case r.URL.Path == appgridPath:
+		case r.URL.Path == pathAppgrid:
 			rw.Write([]byte(`{"data":[{"name":"shop","status":"running"}]}`))
 		default:
 			t.Errorf("unexpected %s", r.URL)

@@ -162,7 +162,7 @@ func addStore(s *mcp.Server, c *client) {
 		Description: "Browse/search the ZimaOS app store. Returns store_app_id, title, category, tagline, port and installed flag (max 100). Use the store_app_id with zimaos_app_install_store.",
 		Annotations: readOnly},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a storeArgs) (*mcp.CallToolResult, any, error) {
-			path := "/v2/app_management/apps"
+			path := pathStoreApps
 			if a.Category != "" {
 				path += "?category=" + url.QueryEscape(a.Category)
 			}
