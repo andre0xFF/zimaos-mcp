@@ -108,6 +108,15 @@ func storeCompose(raw []byte) ([]byte, error) {
 		if s, ok := env.Data.(string); ok {
 			return []byte(s), nil
 		}
+		if m, ok := env.Data.(map[string]any); ok {
+			// Live API shape: {"data":{"compose":{...}}}
+			if c, ok := m["compose"]; ok {
+				if cs, ok := c.(string); ok {
+					return []byte(cs), nil
+				}
+				return yaml.Marshal(c)
+			}
+		}
 		return yaml.Marshal(env.Data)
 	}
 	return raw, nil
