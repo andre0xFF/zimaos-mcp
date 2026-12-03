@@ -20,6 +20,8 @@ var forbiddenBindSources = map[string]bool{
 	"/boot":                true,
 	"/var/run/docker.sock": true,
 	"/run/docker.sock":     true, // /var/run is a symlink to /run
+	"/var/run":             true, // parent dirs expose docker.sock
+	"/run":                 true,
 }
 
 // checkCompose returns one message per policy violation, formatted `service "x": <rule>`,

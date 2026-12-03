@@ -32,6 +32,8 @@ func TestCheckComposeRejects(t *testing.T) {
 		{"short sock dotdot", "    volumes:\n      - /var/run/../run/docker.sock:/s\n", "docker.sock"},
 		{"long etc", "    volumes:\n      - type: bind\n        source: /etc\n        target: /e\n", "bind mount of /etc"},
 		{"long sock", "    volumes:\n      - type: bind\n        source: /var/run/docker.sock\n        target: /s\n", "docker.sock"},
+		{"short var run dir", "    volumes:\n      - /var/run:/vr\n", "bind mount of /var/run"},
+		{"long run dir", "    volumes:\n      - type: bind\n        source: /run/\n        target: /r\n", "bind mount of /run"},
 		{"long root", "    volumes:\n      - type: bind\n        source: //\n        target: /h\n", "bind mount of /"},
 	}
 	for _, c := range cases {
