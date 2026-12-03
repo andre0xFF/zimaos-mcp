@@ -11,11 +11,12 @@ import (
 
 // statusError is returned by get for a non-200, non-401 response.
 type statusError struct {
-	path string
-	code int
+	method string
+	path   string
+	code   int
 }
 
-func (e *statusError) Error() string { return fmt.Sprintf("GET %s: HTTP %d", e.path, e.code) }
+func (e *statusError) Error() string { return fmt.Sprintf("%s %s: HTTP %d", e.method, e.path, e.code) }
 
 type client struct {
 	base, user, pass string
@@ -50,7 +51,10 @@ func (c *client) login() error {
 }
 
 // get performs an authenticated GET; logs in lazily and re-logs in once on 401.
-func (c *client) get(path string) ([]byte, error) {
+func (c *client) get(path string) ([]byte, error) { return c.do("GET", path, nil, "") }
+
+// do performs an authenticated request; logs in lazily and re-logs in once on 401.
+func (c *client) do(method, path string, body []byte, contentType string) ([]byte, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	for attempt := 0; attempt < 2; attempt++ {
@@ -59,8 +63,14 @@ func (c *client) get(path string) ([]byte, error) {
 				return nil, err
 			}
 		}
-		req, _ := http.NewRequest("GET", c.base+path, nil)
+		req, err := http.NewRequest(method, c.base+path, bytes.NewReader(body))
+		if err != nil {
+			return nil, err
+		}
 		req.Header.Set("Authorization", c.token)
+		if contentType != "" {
+			req.Header.Set("Content-Type", contentType)
+		}
 		resp, err := c.http.Do(req)
 		if err != nil {
 			return nil, err
@@ -71,10 +81,10 @@ func (c *client) get(path string) ([]byte, error) {
 			c.token = ""
 			continue
 		}
-		if resp.StatusCode != 200 {
-			return nil, &statusError{path: path, code: resp.StatusCode}
+		if resp.StatusCode < 200 || resp.StatusCode > 299 {
+			return nil, &statusError{method: method, path: path, code: resp.StatusCode}
 		}
 		return raw, nil
 	}
-	return nil, fmt.Errorf("GET %s: unauthorized after re-login", path)
+	return nil, fmt.Errorf("%s %s: unauthorized after re-login", method, path)
 }
