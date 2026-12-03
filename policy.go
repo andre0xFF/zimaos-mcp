@@ -13,16 +13,58 @@ import (
 // bypassHint ends every policy rejection and names the override.
 const bypassHint = "set ZIMAOS_ALLOW_PRIVILEGED=1 to bypass"
 
-// forbiddenBindSources are host paths that must not be bind-mounted (after path.Clean).
-var forbiddenBindSources = map[string]bool{
-	"/":                    true,
-	"/etc":                 true,
-	"/root":                true,
-	"/boot":                true,
-	"/var/run/docker.sock": true,
-	"/run/docker.sock":     true, // /var/run is a symlink to /run
-	"/var/run":             true, // parent dirs expose docker.sock
-	"/run":                 true,
+// protectedPaths are host trees that must not be bind-mounted: neither the path itself,
+// anything under it, nor any parent directory that contains it (so "/" and "/var" fail).
+// /run and /var/run cover docker.sock and containerd.sock.
+var protectedPaths = []string{"/etc", "/root", "/boot", "/proc", "/sys", "/dev",
+	"/run", "/var/run", "/var/lib/docker", "/var/lib/containerd",
+	"/usr", "/bin", "/sbin", "/lib", "/lib64"}
+
+// allowedBinds are exceptions inside protected trees (the path or anything under it):
+// time-zone data, which apps commonly mount read-only.
+var allowedBinds = []string{"/etc/localtime", "/etc/timezone", "/usr/share/zoneinfo"}
+
+// under reports whether p is base or inside it (path-component aware: /etcetera is not under /etc).
+func under(p, base string) bool {
+	return p == base || base == "/" || strings.HasPrefix(p, base+"/")
+}
+
+// bindViolation returns "" if src may be bind-mounted, else the rule it breaks.
+// Relative sources resolve from the app's project directory; ~ is root's home,
+// as ZimaOS runs compose as root.
+func bindViolation(src string) string {
+	if strings.HasPrefix(src, "~") {
+		return fmt.Sprintf("bind mount of %s (home of the root user)", src)
+	}
+	c := path.Clean(src)
+	if !strings.HasPrefix(c, "/") {
+		if c == ".." || strings.HasPrefix(c, "../") {
+			return fmt.Sprintf("bind mount of %s (relative bind mount escapes the project directory)", src)
+		}
+		return ""
+	}
+	for _, a := range allowedBinds {
+		if under(c, a) {
+			return ""
+		}
+	}
+	for _, p := range protectedPaths {
+		if under(c, p) {
+			return fmt.Sprintf("bind mount of %s (protected path %s)", c, p)
+		}
+	}
+	for _, p := range protectedPaths {
+		if under(p, c) {
+			return fmt.Sprintf("bind mount of %s (contains protected path %s)", c, p)
+		}
+	}
+	return ""
+}
+
+// allowedSecurityOpts are the only security_opt entries accepted; everything else
+// (seccomp/apparmor unconfined, label:disable, custom profiles) weakens confinement.
+var allowedSecurityOpts = map[string]bool{
+	"no-new-privileges": true, "no-new-privileges:true": true, "no-new-privileges=true": true,
 }
 
 // checkCompose returns one message per policy violation, formatted `service "x": <rule>`
@@ -59,8 +101,10 @@ func checkCompose(composeYAML []byte) []string {
 		return append(out, "volumes: must be a mapping")
 	}
 	for _, n := range sortedKeys(volumes) {
-		if src, ok := namedVolumeBindSource(volumes[n]); ok && forbiddenBindSources[path.Clean(src)] {
-			out = append(out, fmt.Sprintf("volume %q: bind mount of %s", n, path.Clean(src)))
+		if src, ok := namedVolumeBindSource(volumes[n]); ok {
+			if r := bindViolation(src); r != "" {
+				out = append(out, fmt.Sprintf("volume %q: %s", n, r))
+			}
 		}
 	}
 	return out
@@ -92,7 +136,7 @@ func namedVolumeBindSource(v any) (string, bool) {
 	o, _ := opts["o"].(string)
 	dev, _ := opts["device"].(string)
 	for _, opt := range strings.Split(o, ",") {
-		if opt = strings.TrimSpace(opt); (opt == "bind" || opt == "rbind") && strings.HasPrefix(dev, "/") {
+		if opt = strings.TrimSpace(opt); (opt == "bind" || opt == "rbind") && dev != "" {
 			return dev, true
 		}
 	}
@@ -148,8 +192,19 @@ func serviceViolations(svc map[string]any) []string {
 	if s, _ := svc["pid"].(string); s == "host" {
 		v = append(v, "pid: host")
 	}
-	if s, _ := svc["ipc"].(string); s == "host" {
-		v = append(v, "ipc: host")
+	for _, k := range []string{"ipc", "userns_mode", "uts", "cgroup"} {
+		if s, _ := svc[k].(string); s == "host" {
+			v = append(v, k+": host")
+		}
+	}
+	if opts, ok := svc["security_opt"].([]any); ok {
+		for _, o := range opts {
+			if s, isStr := o.(string); !isStr || !allowedSecurityOpts[s] {
+				v = append(v, fmt.Sprintf("security_opt: %v is not allowed", o))
+			}
+		}
+	} else if svc["security_opt"] != nil {
+		v = append(v, "security_opt: must be a list")
 	}
 	for _, k := range []string{"cap_add", "devices", "volumes_from"} {
 		if l, ok := svc[k].([]any); ok && len(l) > 0 {
@@ -161,8 +216,10 @@ func serviceViolations(svc map[string]any) []string {
 	}
 	if vols, ok := svc["volumes"].([]any); ok {
 		for _, e := range vols {
-			if src, ok := bindSource(e); ok && forbiddenBindSources[path.Clean(src)] {
-				v = append(v, fmt.Sprintf("bind mount of %s", path.Clean(src)))
+			if src, ok := bindSource(e); ok {
+				if r := bindViolation(src); r != "" {
+					v = append(v, r)
+				}
 			}
 		}
 	}
@@ -185,18 +242,24 @@ func isTrue(v any) bool {
 	return false
 }
 
-// bindSource extracts the host source of an absolute-path bind mount, from short
-// (`/src:/dst[:mode]`) or long (`type: bind, source: /src`) syntax.
+// isBindPath reports whether a short-syntax source is a host path rather than a named
+// volume: per the compose spec it starts with /, . or ~.
+func isBindPath(s string) bool {
+	return strings.HasPrefix(s, "/") || strings.HasPrefix(s, ".") || strings.HasPrefix(s, "~")
+}
+
+// bindSource extracts the host source of a bind mount, from short
+// (`src:/dst[:mode]`) or long (`type: bind, source: src`) syntax.
 func bindSource(e any) (string, bool) {
 	switch x := e.(type) {
 	case string:
 		src, _, found := strings.Cut(x, ":")
-		if found && strings.HasPrefix(src, "/") {
+		if found && isBindPath(src) {
 			return src, true
 		}
 	case map[string]any:
 		if t, _ := x["type"].(string); t == "bind" {
-			if src, _ := x["source"].(string); strings.HasPrefix(src, "/") {
+			if src, _ := x["source"].(string); src != "" {
 				return src, true
 			}
 		}

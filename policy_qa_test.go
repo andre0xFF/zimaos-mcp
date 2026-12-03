@@ -60,7 +60,7 @@ func TestCheckComposeInterpolationAllows(t *testing.T) {
 func TestCheckComposeMultiService(t *testing.T) {
 	y := "name: app\nservices:\n  db:\n    image: x\n    volumes: ['/root:/r']\n  ok:\n    image: x\n  web:\n    image: x\n    ipc: host\n    devices: ['/dev/x:/dev/x']\n"
 	v := checkCompose([]byte(y))
-	want := []string{`service "db": bind mount of /root`, `service "web": ipc: host`, `service "web": devices is not allowed`}
+	want := []string{`service "db": bind mount of /root (protected path /root)`, `service "web": ipc: host`, `service "web": devices is not allowed`}
 	if strings.Join(v, "|") != strings.Join(want, "|") {
 		t.Fatalf("got %v", v)
 	}
