@@ -19,3 +19,6 @@ mkdir -p .cache
 
 "$VENV/bin/python" "$SCRIPT" --source store --output "$OUT" --base-url "$BASE_URL" \
   --cache-file .cache/image-size-cache.json --digest-cache-file .cache/image-digest-cache.json
+
+# Upstream strips services.*.x-casaos (env field labels); put it back.
+"$VENV/bin/python" scripts/restore_service_xcasaos.py store "$OUT" "$SCRIPT"

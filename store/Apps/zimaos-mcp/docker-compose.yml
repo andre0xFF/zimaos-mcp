@@ -19,9 +19,30 @@ services:
       ZIMAOS_PASSWORD: ""
       ZIMAOS_MCP_TOKEN: ""
       ZIMAOS_ALLOW_WRITE: ""
-    # No service-level x-casaos (envs/ports labels): the v2 build script
-    # (split_compose in build_appstore.py) deletes it, so it never reaches
-    # dist/. Field guidance lives in tips.before_install instead.
+    # Service-level x-casaos: labelled env fields in the ZimaOS install/settings
+    # dialog. The upstream v2 build strips this block; scripts/build_dist.sh
+    # re-injects it into dist/ (scripts/restore_service_xcasaos.py).
+    x-casaos:
+      envs:
+        - container: ZIMAOS_URL
+          description:
+            en_US: "Required. Base URL of this ZimaOS box, e.g. http://zimaos.local or http://192.168.1.10"
+        - container: ZIMAOS_USERNAME
+          description:
+            en_US: "Required. ZimaOS user the server logs in as"
+        - container: ZIMAOS_PASSWORD
+          description:
+            en_US: "Required. Password of that ZimaOS user"
+        - container: ZIMAOS_MCP_TOKEN
+          description:
+            en_US: "Recommended. Long random string (e.g. openssl rand -hex 32); clients send it as Authorization: Bearer <token>"
+        - container: ZIMAOS_ALLOW_WRITE
+          description:
+            en_US: "Optional. Empty = read-only tools; 1 = also enable install/remove/start/stop tools"
+      ports:
+        - container: "8080"
+          description:
+            en_US: "MCP endpoint (/mcp) and health check (/healthz)"
 
 x-casaos:
   id: com.andre0xff.zimaos-mcp
