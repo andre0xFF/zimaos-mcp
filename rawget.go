@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"strings"
 	"unicode"
 
@@ -44,7 +45,13 @@ func checkRawPath(p string) error {
 		return errors.New("path must not contain percent-encoded dots or slashes")
 	}
 	base, _, _ := strings.Cut(lower, "?")
-	base = strings.TrimRight(base, "/")
+	// Match against the decoded path: the server decodes %XX, so "/v1/user%73"
+	// must be treated as "/v1/users".
+	dec, err := url.PathUnescape(base)
+	if err != nil {
+		return errors.New("path has invalid percent-encoding")
+	}
+	base = strings.TrimRight(strings.ToLower(dec), "/")
 	for _, b := range blockedPaths {
 		if base == b.prefix || strings.HasPrefix(base, b.prefix+"/") {
 			return fmt.Errorf("refused: %s", b.why)

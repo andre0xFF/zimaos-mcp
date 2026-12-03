@@ -18,6 +18,7 @@ func TestRawGetRejectsBadPaths(t *testing.T) {
 		"/v2/app_management/compose", "/v2/app_management/compose/", "/v2/app_management/compose?x=1",
 		"/v2/app_management/compose/foo", "/v2/app_management/compose/foo/logs", "/v2/app_management/Compose/foo",
 		"/v1/users/login", "/v1/users", "/v1/users/me?x=1",
+		"/v1/user%73", "/v2/app_management/c%6fmpose/foo", "/v1/a%zz",
 	}
 	var hits int32
 	c, srv := newClient(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
