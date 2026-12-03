@@ -1,4 +1,4 @@
-package main
+package httpserver
 
 import (
 	"context"
@@ -9,6 +9,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/andre0xFF/zimaos-mcp/internal/tools"
+	"github.com/andre0xFF/zimaos-mcp/internal/zimaos"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -23,8 +26,8 @@ func (b bearerRT) RoundTrip(r *http.Request) (*http.Response, error) {
 
 func testHTTP(t *testing.T, token string) *httptest.Server {
 	t.Helper()
-	c := &client{base: "http://unused", user: "u", pass: "p", http: http.DefaultClient}
-	srv := httptest.NewServer(newHTTPHandler(buildServer(c), token))
+	c := zimaos.New("http://unused", "u", "p", nil)
+	srv := httptest.NewServer(newHTTPHandler(tools.NewServer(c, tools.Options{}), token))
 	t.Cleanup(srv.Close)
 	return srv
 }
@@ -125,7 +128,7 @@ func TestGracefulShutdown(t *testing.T) {
 }
 
 func TestUnconfiguredHandler(t *testing.T) {
-	missing := missingConfig("", "u", "")
+	missing := []string{"ZIMAOS_URL", "ZIMAOS_PASSWORD"}
 	srv := httptest.NewServer(newUnconfiguredHandler(missing))
 	defer srv.Close()
 	want := "not configured: missing ZIMAOS_URL, ZIMAOS_PASSWORD"
@@ -150,14 +153,5 @@ func TestUnconfiguredHandler(t *testing.T) {
 		if res.StatusCode != http.StatusServiceUnavailable || strings.TrimSpace(string(body)) != want {
 			t.Fatalf("%s /mcp: %d %q", m, res.StatusCode, body)
 		}
-	}
-}
-
-func TestMissingConfig(t *testing.T) {
-	if m := missingConfig("x", "u", "p"); len(m) != 0 {
-		t.Fatalf("got %v", m)
-	}
-	if m := strings.Join(missingConfig("", "", ""), ","); m != "ZIMAOS_URL,ZIMAOS_USERNAME,ZIMAOS_PASSWORD" {
-		t.Fatalf("got %s", m)
 	}
 }
