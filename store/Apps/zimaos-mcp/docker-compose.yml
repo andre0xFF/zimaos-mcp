@@ -1,0 +1,47 @@
+name: zimaos-mcp
+services:
+  zimaos-mcp:
+    # Pinned tag; keep in sync with x-casaos.version (see README release flow).
+    # `owner` is a placeholder until the registry owner is decided (OUTS-174).
+    image: ghcr.io/owner/zimaos-mcp:0.1.0
+    container_name: zimaos-mcp
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      # All user-fillable; intentionally empty, never commit values.
+      ZIMAOS_URL: ""
+      ZIMAOS_USERNAME: ""
+      ZIMAOS_PASSWORD: ""
+      ZIMAOS_MCP_TOKEN: ""
+      ZIMAOS_ALLOW_WRITE: ""
+
+x-casaos:
+  id: com.owner.zimaos-mcp
+  # No web UI: the app button opens /healthz, which returns a plain "ok".
+  main: zimaos-mcp
+  index: /healthz
+  port_map: "8080"
+  icon: icon.svg
+  title:
+    en_US: ZimaOS MCP
+  tagline:
+    en_US: Let Claude Code manage this ZimaOS box over MCP
+  description:
+    en_US: |
+      MCP server exposing the ZimaOS API (hardware, storage, apps) to Claude Code over streamable HTTP at /mcp.
+      The app has no web interface; the open button only shows a health check.
+  category: Developer
+  author: zimaos-mcp
+  developer: zimaos-mcp
+  version: 0.1.0
+  architectures:
+    - amd64
+    - arm64
+  tips:
+    before_install:
+      en_US: |
+        Fill in ZIMAOS_URL (e.g. http://zimanode.home), ZIMAOS_USERNAME and ZIMAOS_PASSWORD; all three are required.
+        Set ZIMAOS_MCP_TOKEN to a long random string: clients must send it as `Authorization: Bearer <token>`.
+        Leave ZIMAOS_ALLOW_WRITE empty for read-only tools, or set it to 1 to enable install/remove/control tools.
+        This server is for your LAN or VPN only; never expose port 8080 to the internet.
