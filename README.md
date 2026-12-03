@@ -73,6 +73,13 @@ By default the server speaks MCP over stdio. Set `ZIMAOS_MCP_LISTEN` (e.g. `:808
 - `/healthz` needs no auth and returns 200 (for Docker healthchecks).
 - SIGTERM/SIGINT shut the server down gracefully.
 
+## Container image
+
+    make image                                   # local build, tagged ghcr.io/owner/zimaos-mcp:<git version>
+    make image-push IMAGE=ghcr.io/<owner>/zimaos-mcp VERSION=v0.1.0   # multi-arch (amd64+arm64) push
+
+The image runs as a non-root user, listens on `:8080` (`ZIMAOS_MCP_LISTEN`) and has a `/healthz` HEALTHCHECK. Registry: `ghcr.io`, always pushed with a pinned version tag (not only `latest`).
+
 ## Smoke test
 
     ZIMAOS_URL=... ZIMAOS_USERNAME=... ZIMAOS_PASSWORD=... ./smoke.sh

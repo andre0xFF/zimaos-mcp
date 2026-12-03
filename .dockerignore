@@ -1,0 +1,9 @@
+.git
+.claude
+.multica
+CLAUDE.md
+description.md
+qc-description.md
+zimaos-mcp
+coverage.out
+*_test.go
