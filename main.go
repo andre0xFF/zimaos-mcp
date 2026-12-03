@@ -96,7 +96,7 @@ func main() {
 
 	addVersion(s, c)
 	if os.Getenv("ZIMAOS_ALLOW_WRITE") == "1" {
-		addWrites(s, c, 120*time.Second)
+		addWrites(s, c, writeTimeout(os.Getenv("ZIMAOS_WRITE_TIMEOUT")))
 	}
 
 	if err := s.Run(context.Background(), &mcp.StdioTransport{}); err != nil {

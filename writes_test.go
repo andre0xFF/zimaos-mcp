@@ -37,8 +37,13 @@ func TestInstallComposeHappyPath(t *testing.T) {
 			posted = string(b)
 			rw.Write([]byte(`{"data":"ok"}`))
 		case r.URL.Path == appgridPath:
+			n := atomic.AddInt32(&polls, 1)
+			if n == 1 {
+				rw.Write([]byte(`{"data":[{"name":"other","status":"stopped"}]}`))
+				return
+			}
 			st := "installing"
-			if atomic.AddInt32(&polls, 1) >= 3 {
+			if n >= 3 {
 				st = "running"
 			}
 			rw.Write([]byte(`{"data":[{"name":"other","status":"stopped"},{"name":"my-app","status":"` + st + `"}]}`))
@@ -48,7 +53,7 @@ func TestInstallComposeHappyPath(t *testing.T) {
 	}), 5*time.Second)
 	defer closeFn()
 	y := "name: my-app\nservices:\n  a:\n    image: x\n"
-	res, _, _ := w.install(context.Background(), []byte(y))
+	res, _, _ := w.install(context.Background(), []byte(y), nil)
 	if res.IsError || !strings.Contains(resultText(t, res), "running") {
 		t.Fatalf("res = %v", resultText(t, res))
 	}
@@ -58,17 +63,93 @@ func TestInstallComposeHappyPath(t *testing.T) {
 }
 
 func TestInstallTimeout(t *testing.T) {
+	var posted int32
 	w, closeFn := newWriter(authed(func(rw http.ResponseWriter, r *http.Request) {
 		if r.Method == "POST" {
+			atomic.StoreInt32(&posted, 1)
 			rw.Write([]byte(`{}`))
+			return
+		}
+		if atomic.LoadInt32(&posted) == 0 {
+			rw.Write([]byte(`{"data":[]}`))
 			return
 		}
 		rw.Write([]byte(`{"data":[{"name":"my-app","status":"installing"}]}`))
 	}), 30*time.Millisecond)
 	defer closeFn()
-	res, _, _ := w.install(context.Background(), []byte("name: my-app\n"))
-	if !res.IsError || !strings.Contains(resultText(t, res), `last status "installing"`) {
+	res, _, _ := w.install(context.Background(), []byte("name: my-app\n"), nil)
+	if res.IsError || !strings.Contains(resultText(t, res), "still in progress") || !strings.Contains(resultText(t, res), `last status "installing"`) {
 		t.Fatalf("res = %v %v", res.IsError, resultText(t, res))
+	}
+}
+
+func TestInstallRejectsExistingName(t *testing.T) {
+	var posts int32
+	w, closeFn := newWriter(authed(func(rw http.ResponseWriter, r *http.Request) {
+		if r.Method == "POST" {
+			atomic.AddInt32(&posts, 1)
+		}
+		rw.Write([]byte(`{"data":[{"name":"my-app","status":"running"}]}`))
+	}), time.Second)
+	defer closeFn()
+	res, _, _ := w.install(context.Background(), []byte("name: my-app\n"), nil)
+	if !res.IsError || posts != 0 || !strings.Contains(resultText(t, res), `already installed (status running)`) {
+		t.Fatalf("res = %v %v posts=%d", res.IsError, resultText(t, res), posts)
+	}
+}
+
+func TestWriteTimeoutParsing(t *testing.T) {
+	for in, want := range map[string]time.Duration{
+		"": 120 * time.Second, "5m": 5 * time.Minute, "300s": 300 * time.Second,
+		"abc": 120 * time.Second, "0": 120 * time.Second, "-5s": 120 * time.Second,
+	} {
+		if got := writeTimeout(in); got != want {
+			t.Errorf("writeTimeout(%q) = %s, want %s", in, got, want)
+		}
+	}
+}
+
+func TestProgressNotifications(t *testing.T) {
+	var polls int32
+	c, srv := newClient(authed(func(rw http.ResponseWriter, r *http.Request) {
+		if r.Method == "POST" {
+			rw.Write([]byte(`{}`))
+			return
+		}
+		if atomic.AddInt32(&polls, 1) < 3 {
+			rw.Write([]byte(`{"data":[]}`))
+			return
+		}
+		rw.Write([]byte(`{"data":[{"name":"my-app","status":"running"}]}`))
+	}))
+	defer srv.Close()
+	s := mcp.NewServer(&mcp.Implementation{Name: "t", Version: "0"}, nil)
+	addWritesPoll(s, c, 5*time.Second, time.Millisecond)
+	ct, st := mcp.NewInMemoryTransports()
+	ctx := context.Background()
+	if _, err := s.Connect(ctx, st, nil); err != nil {
+		t.Fatal(err)
+	}
+	var got int32
+	cs, err := mcp.NewClient(&mcp.Implementation{Name: "c", Version: "0"}, &mcp.ClientOptions{
+		ProgressNotificationHandler: func(context.Context, *mcp.ProgressNotificationClientRequest) { atomic.AddInt32(&got, 1) },
+	}).Connect(ctx, ct, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cs.Close()
+	params := &mcp.CallToolParams{Name: "zimaos_app_install_compose", Arguments: map[string]any{"yaml": "name: my-app\n"}}
+	params.SetProgressToken("tok")
+	res, err := cs.CallTool(ctx, params)
+	if err != nil || res.IsError {
+		t.Fatalf("%v %v", err, res)
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	for atomic.LoadInt32(&got) == 0 && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if atomic.LoadInt32(&got) == 0 {
+		t.Fatal("no progress notification received")
 	}
 }
 
@@ -78,7 +159,7 @@ func TestInstallRejectsBadYAMLName(t *testing.T) {
 	}), time.Second)
 	defer closeFn()
 	for _, y := range []string{"services: {}\n", "name: ../x\n", "name: Foo\n", ": : :"} {
-		res, _, _ := w.install(context.Background(), []byte(y))
+		res, _, _ := w.install(context.Background(), []byte(y), nil)
 		if !res.IsError {
 			t.Errorf("yaml %q accepted", y)
 		}
@@ -98,6 +179,8 @@ func TestInstallStoreKeepsNetworks(t *testing.T) {
 			b, _ := io.ReadAll(r.Body)
 			posted = string(b)
 			rw.Write([]byte(`{}`))
+		case r.URL.Path == appgridPath && posted == "":
+			rw.Write([]byte(`{"data":[]}`))
 		case r.URL.Path == appgridPath:
 			rw.Write([]byte(`{"data":[{"name":"shop","status":"running"}]}`))
 		default:
@@ -105,7 +188,7 @@ func TestInstallStoreKeepsNetworks(t *testing.T) {
 		}
 	}), time.Second)
 	defer closeFn()
-	res, _, _ := w.installStore(context.Background(), "store1")
+	res, _, _ := w.installStore(context.Background(), "store1", nil)
 	if res.IsError {
 		t.Fatal(resultText(t, res))
 	}
@@ -124,12 +207,14 @@ func TestInstallStoreJSONEnvelopeFallback(t *testing.T) {
 			b, _ := io.ReadAll(r.Body)
 			posted = string(b)
 			rw.Write([]byte(`{}`))
+		case posted == "":
+			rw.Write([]byte(`{"data":[]}`))
 		default:
 			rw.Write([]byte(`{"data":[{"name":"shop","status":"running"}]}`))
 		}
 	}), time.Second)
 	defer closeFn()
-	res, _, _ := w.installStore(context.Background(), "store1")
+	res, _, _ := w.installStore(context.Background(), "store1", nil)
 	if res.IsError || !strings.Contains(posted, "name: shop") {
 		t.Fatalf("posted %q", posted)
 	}
@@ -192,12 +277,12 @@ func TestRemoveHappyPathAndFlag(t *testing.T) {
 		rw.Write([]byte(`{"data":[]}`))
 	}), 5*time.Second)
 	defer closeFn()
-	res, _, _ := w.remove(context.Background(), "my-app", true)
+	res, _, _ := w.remove(context.Background(), "my-app", true, nil)
 	if res.IsError || query != "delete_config_folder=true" {
 		t.Fatalf("%v %q", resultText(t, res), query)
 	}
 	polls = 0
-	w.remove(context.Background(), "my-app", false)
+	w.remove(context.Background(), "my-app", false, nil)
 	if query != "delete_config_folder=false" {
 		t.Fatalf("query %q", query)
 	}
@@ -211,15 +296,15 @@ func TestRemoveNameValidationAndTimeout(t *testing.T) {
 	}), 20*time.Millisecond)
 	defer closeFn()
 	for _, n := range []string{"", "../etc", "a/b", "A", "-x", "a?b=1", "a b"} {
-		if res, _, _ := w.remove(context.Background(), n, false); !res.IsError {
+		if res, _, _ := w.remove(context.Background(), n, false, nil); !res.IsError {
 			t.Errorf("name %q accepted", n)
 		}
 	}
 	if reqs != 0 {
 		t.Fatalf("%d requests for invalid names", reqs)
 	}
-	if res, _, _ := w.remove(context.Background(), "app", false); !res.IsError {
-		t.Fatal("expected timeout error")
+	if res, _, _ := w.remove(context.Background(), "app", false, nil); res.IsError || !strings.Contains(resultText(t, res), "still in progress") {
+		t.Fatalf("expected in-progress result, got %v", resultText(t, res))
 	}
 }
 
