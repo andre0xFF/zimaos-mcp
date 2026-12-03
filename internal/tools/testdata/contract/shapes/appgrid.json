@@ -1,0 +1,22 @@
+{
+  "data": [
+    {
+      "app_type": "string",
+      "author_type": "string",
+      "hostname": "string",
+      "icon": "string",
+      "image": "string",
+      "index": "string",
+      "is_uncontrolled": "bool",
+      "name": "string",
+      "port": "string",
+      "scheme": "string",
+      "status": "string",
+      "store_app_id": "string",
+      "title": {
+        "*": "string"
+      }
+    }
+  ],
+  "message": "string"
+}

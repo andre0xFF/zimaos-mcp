@@ -1,0 +1,77 @@
+{
+  "name": "string",
+  "networks": {
+    "*": {
+      "name": "string"
+    }
+  },
+  "services": {
+    "*": {
+      "container_name": "string",
+      "deploy": {
+        "resources": "object"
+      },
+      "devices": [
+        "string"
+      ],
+      "environment": {
+        "PGID": "string",
+        "PUID": "string",
+        "TZ": "string"
+      },
+      "image": "string",
+      "labels": {
+        "icon": "string"
+      },
+      "network_mode": "string",
+      "ports": [
+        "object"
+      ],
+      "restart": "string",
+      "volumes": [
+        "object"
+      ],
+      "x-casaos": {
+        "envs": "array",
+        "ports": "array",
+        "volumes": "array"
+      }
+    }
+  },
+  "x-casaos": {
+    "architectures": [
+      "string"
+    ],
+    "author": "string",
+    "category": "string",
+    "description": {
+      "*": "string"
+    },
+    "developer": "string",
+    "docs": "string",
+    "icon": "string",
+    "id": "string",
+    "index": "string",
+    "main": "string",
+    "port_map": "string",
+    "release_notes": {
+      "*": "string"
+    },
+    "repo": "string",
+    "screenshot_link": [
+      "string"
+    ],
+    "support": "string",
+    "tagline": {
+      "*": "string"
+    },
+    "thumbnail": "string",
+    "tips": {},
+    "title": {
+      "*": "string"
+    },
+    "update_at": "string",
+    "version": "string",
+    "website": "string"
+  }
+}

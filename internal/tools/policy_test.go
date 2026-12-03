@@ -17,9 +17,9 @@ func postCounter(posts *int32) http.Handler {
 		case r.Method == "POST":
 			atomic.AddInt32(posts, 1)
 			rw.Write([]byte(`{}`))
-		case r.URL.Path == appgridPath && atomic.LoadInt32(posts) == 0:
+		case r.URL.Path == pathAppgrid && atomic.LoadInt32(posts) == 0:
 			rw.Write([]byte(`{"data":[]}`))
-		case r.URL.Path == appgridPath:
+		case r.URL.Path == pathAppgrid:
 			rw.Write([]byte(`{"data":[{"name":"priv","status":"running"}]}`))
 		}
 	})

@@ -102,12 +102,12 @@ type Options struct {
 func NewServer(c *zimaos.Client, opts Options) *mcp.Server {
 	s := mcp.NewServer(&mcp.Implementation{Name: "zimaos-mcp", Version: opts.Version}, nil)
 	s.AddReceivingMiddleware(logging.Middleware)
-	addGet(s, c, "zimaos_system_hardware", "Hardware info (CPU arch, drive model) of the ZimaOS host.", "/v1/sys/hardware", nil)
-	addGet(s, c, "zimaos_system_utilization", "Live utilization: CPU, GPU, memory, network, system disk.", "/v1/sys/utilization", nil)
-	addGet(s, c, "zimaos_disks", "Physical disks with model, size, health, temperature, partitions.", "/v2/local_storage/disk", nil)
-	addGet(s, c, "zimaos_storage", "Storage volumes: mount point, filesystem, size/used/avail, health.", "/v2/local_storage/storage", nil)
-	addGet(s, c, "zimaos_raid", "RAID arrays configured on the host.", "/v2/local_storage/raid", nil)
-	addGet(s, c, "zimaos_apps", "Installed apps with name, title, status, port and store id.", "/v2/app_management/web/appgrid",
+	addGet(s, c, "zimaos_system_hardware", "Hardware info (CPU arch, drive model) of the ZimaOS host.", pathHardware, nil)
+	addGet(s, c, "zimaos_system_utilization", "Live utilization: CPU, GPU, memory, network, system disk.", pathUtilization, nil)
+	addGet(s, c, "zimaos_disks", "Physical disks with model, size, health, temperature, partitions.", pathDisk, nil)
+	addGet(s, c, "zimaos_storage", "Storage volumes: mount point, filesystem, size/used/avail, health.", pathStorage, nil)
+	addGet(s, c, "zimaos_raid", "RAID arrays configured on the host.", pathRaid, nil)
+	addGet(s, c, "zimaos_apps", "Installed apps with name, title, status, port and store id.", pathAppgrid,
 		keep("name", "title", "status", "app_type", "port", "scheme", "store_app_id"))
 
 	addVersion(s, c)

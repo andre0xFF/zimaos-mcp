@@ -5,6 +5,8 @@ MCP server (read-only by default) for the ZimaOS HTTP API, written in Go with th
 It works with any MCP client, over stdio or streamable HTTP.
 Proof of concept: LAN/VPN use only, never expose the API publicly.
 
+Compatibility: tested against ZimaOS unknown (not exposed by the API).
+
 ## Tools
 
 `zimaos_app_install_compose` rejects composes whose services use `privileged: true`, `pid`/`ipc`/`uts`/`cgroup`/`userns_mode: host`,
@@ -186,7 +188,7 @@ Run `claude mcp list` to check the connection.
 
 ## Release flow
 
-0. If `internal/tools/writes.go` or `internal/zimaos/client.go` changed since the last tag, or the box's ZimaOS version changed, run the live write canary: `make canary CONFIRM=zimaos.local` (see Development).
+0. Run `make contract` against the box (see Development) and do not tag if it fails. Then, if `internal/tools/writes.go` or `internal/zimaos/client.go` changed since the last tag, or the box's ZimaOS version changed, run the live write canary: `make canary CONFIRM=zimaos.local` (see Development).
 1. Pick a version, for example `0.1.1`, and tag it: `git tag v0.1.1`.
 2. Build and push the multi-arch image: `make image-push IMAGE=ghcr.io/andre0xff/zimaos-mcp VERSION=0.1.1`.
 3. In `store/Apps/zimaos-mcp/docker-compose.yml`, set the image tag and `x-casaos.version` to the same version.
@@ -225,7 +227,22 @@ Lists the tools and calls each one, printing only byte counts and error flags.
     go vet ./...
     go test ./... -race
 
-Tests use `net/http/httptest` mocks. You do not need a ZimaOS instance or credentials.
+`make test` is hermetic: `net/http/httptest` mocks plus recorded, redacted ZimaOS responses in
+`internal/tools/testdata/contract/`. You do not need a ZimaOS instance, network or credentials.
+
+Live API contract check (GET only, plus login; does not change the box):
+
+    make contract           # compare the live box with the recorded shapes
+    make contract-update    # re-record shapes, redacted fixtures and the version
+
+Both need `ZIMAOS_URL`, `ZIMAOS_USERNAME` and `ZIMAOS_PASSWORD`, from the environment or from the env file
+`$(CONTRACT_ENV)` (default `~/.config/zimaos-mcp/contract.env`, sourced and never printed).
+`make contract` fails when a required field is missing, or a recorded key is removed or changes type, and it
+names paths and types only, never a value. New keys are reported as information. `make contract-update`
+redacts by default (every string becomes `s<N>`, every number `0`, except a short per-endpoint allowlist),
+then re-reads what it wrote and deletes it if a live string, credential, host, IP or MAC is in it. After
+an update, review `git diff internal/tools/testdata` and update the "Compatibility" line above if
+`zimaos-version.txt` changed. The endpoint list lives in `internal/tools/endpoints.go`.
 
 Live write canary (human-run only, **changes the live box**):
 

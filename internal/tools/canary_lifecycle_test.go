@@ -234,7 +234,7 @@ func (f *fakeBox) handler(t *testing.T) http.HandlerFunc {
 		defer f.mu.Unlock()
 		const composePrefix = "/v2/app_management/compose/"
 		switch {
-		case r.Method == http.MethodGet && r.URL.Path == appgridPath:
+		case r.Method == http.MethodGet && r.URL.Path == pathAppgrid:
 			var items []string
 			for n, st := range f.apps {
 				if f.installStatus != nil && strings.HasPrefix(st, "installing") {

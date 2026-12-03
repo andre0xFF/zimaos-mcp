@@ -2,7 +2,7 @@ IMAGE ?= ghcr.io/andre0xff/zimaos-mcp
 PLATFORMS ?= linux/amd64,linux/arm64
 VERSION ?= $(shell git describe --always --dirty 2>/dev/null || echo dev)
 
-.PHONY: build test cover image image-push canary canary-cleanup
+.PHONY: build test cover image image-push canary canary-cleanup contract contract-update
 
 # Live write canary (OUTS-200): credentials from the environment or this file.
 CONTRACT_ENV ?= $(HOME)/.config/zimaos-mcp/contract.env
@@ -13,6 +13,7 @@ build:
 test:
 	go vet ./...
 	go vet -tags canary ./...
+	go vet -tags contract ./...
 	go test -race ./...
 
 cover:
@@ -26,6 +27,18 @@ image:
 # Multi-arch build, pushed to the registry. Requires `docker login` and a buildx builder.
 image-push:
 	docker buildx build --platform $(PLATFORMS) --build-arg VERSION=$(VERSION) -t $(IMAGE):$(VERSION) --push .
+
+# Live API contract check (OUTS-197): GET only, plus the client's login. Credentials come
+# from $(CONTRACT_ENV) if it exists (ZIMAOS_URL, ZIMAOS_USERNAME, ZIMAOS_PASSWORD), else from the
+# environment. The file is sourced, never printed.
+CONTRACT_LOAD = set -a; if [ -f "$(CONTRACT_ENV)" ]; then . "$(CONTRACT_ENV)"; fi; set +a
+
+contract:
+	@$(CONTRACT_LOAD); go test -tags contract -run '^TestContract$$' -count=1 -v ./internal/tools
+
+# Re-record internal/tools/testdata/contract (shapes, redacted fixtures, version) from the live box.
+contract-update:
+	@$(CONTRACT_LOAD); go test -tags contract -run '^TestContract$$' -count=1 -v ./internal/tools -args -update
 
 # Changes the live box: installs, stops, starts, restarts and removes a throwaway
 # app. Human-run only; never from `make test` or CI.

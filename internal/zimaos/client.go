@@ -33,6 +33,10 @@ func (e *StatusError) Error() string {
 	return fmt.Sprintf("%s %s: HTTP %d: %s", e.Method, e.Path, e.Code, e.Body)
 }
 
+// PathLogin is the login endpoint; the only request this client sends that is not
+// a caller-chosen path.
+const PathLogin = "/v1/users/login"
+
 const (
 	errBodyMax = 512
 	// MaxResponseBytes caps how much of a response body is read.
@@ -72,7 +76,7 @@ func New(base, user, pass string, hc *http.Client) *Client {
 // login must be called with c.mu held; it is the only writer of c.token.
 func (c *Client) login(ctx context.Context) error {
 	body, _ := json.Marshal(map[string]string{"username": c.user, "password": c.pass})
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.base+"/v1/users/login", bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.base+PathLogin, bytes.NewReader(body))
 	if err != nil {
 		return err
 	}

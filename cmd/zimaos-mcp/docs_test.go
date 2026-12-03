@@ -227,3 +227,11 @@ func TestCanaryNeverRunsAutomatically(t *testing.T) {
 		check(p, string(b))
 	}
 }
+
+func TestREADMECompatibilityMatchesRecordedVersion(t *testing.T) {
+	ver := strings.TrimSpace(readFile(t, "internal/tools/testdata/contract/zimaos-version.txt"))
+	want := "Compatibility: tested against ZimaOS " + ver + "."
+	if !strings.Contains(readFile(t, "README.md"), want) {
+		t.Errorf("README.md must contain the line %q", want)
+	}
+}

@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"net/url"
 	"regexp"
 	"strings"
 	"time"
@@ -18,8 +17,6 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"gopkg.in/yaml.v3"
 )
-
-const appgridPath = "/v2/app_management/web/appgrid"
 
 var nameRE = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*$`)
 
@@ -53,7 +50,7 @@ func (w *writer) installCompose(ctx context.Context, composeYAML []byte, progres
 
 // appStatus returns the appgrid status of the named app ("" if absent).
 func (w *writer) appStatus(ctx context.Context, name string) (string, error) {
-	raw, err := w.c.Get(ctx, appgridPath)
+	raw, err := w.c.Get(ctx, pathAppgrid)
 	if err != nil {
 		return "", err
 	}
@@ -166,7 +163,7 @@ func (w *writer) install(ctx context.Context, composeYAML []byte, progress func(
 		return fail(fmt.Errorf("app %q already installed (status %s); remove it first", doc.Name, cur))
 	}
 	slog.Info("write: installing app", "app", doc.Name)
-	if _, err := w.c.Do(ctx, http.MethodPost, "/v2/app_management/compose", composeYAML, "application/yaml", ""); err != nil {
+	if _, err := w.c.Do(ctx, http.MethodPost, pathCompose, composeYAML, "application/yaml", ""); err != nil {
 		return fail(err)
 	}
 	seen, last := false, ""
@@ -261,7 +258,7 @@ func (w *writer) installStore(ctx context.Context, id string, progress func(stri
 	if id == "" {
 		return fail(errors.New("store_app_id is required"))
 	}
-	raw, err := w.c.Do(ctx, http.MethodGet, "/v2/app_management/apps/"+url.PathEscape(id)+"/compose", nil, "", "application/yaml")
+	raw, err := w.c.Do(ctx, http.MethodGet, pathStoreCompose(id), nil, "", "application/yaml")
 	if err != nil {
 		return fail(err)
 	}
@@ -281,7 +278,7 @@ func (w *writer) remove(ctx context.Context, name string, deleteData bool, progr
 		return fail(err)
 	}
 	slog.Info("write: removing app", "app", name, "delete_data", deleteData)
-	p := fmt.Sprintf("/v2/app_management/compose/%s?delete_config_folder=%t", name, deleteData)
+	p := pathComposeApp(name) + fmt.Sprintf("?delete_config_folder=%t", deleteData)
 	if _, err := w.c.Do(ctx, http.MethodDelete, p, nil, "", ""); err != nil {
 		return fail(err)
 	}
@@ -319,7 +316,7 @@ func (w *writer) control(ctx context.Context, name, action string, progress func
 	}
 	slog.Info("write: controlling app", "app", name, "action", action, "from_status", cur)
 	body, _ := json.Marshal(action)
-	if _, err := w.c.Do(ctx, http.MethodPut, "/v2/app_management/compose/"+name+"/status", body, "application/json", ""); err != nil {
+	if _, err := w.c.Do(ctx, http.MethodPut, pathComposeStatus(name), body, "application/json", ""); err != nil {
 		return fail(err)
 	}
 	st, res, err := w.poll(ctx, name, progress, doneWhen(done))
