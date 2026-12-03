@@ -244,6 +244,24 @@ then re-reads what it wrote and deletes it if a live string, credential, host, I
 an update, review `git diff internal/tools/testdata` and update the "Compatibility" line above if
 `zimaos-version.txt` changed. The endpoint list lives in `internal/tools/endpoints.go`.
 
+Scheduled drift detection (OUTS-198), two independent jobs:
+
+- **Upstream watch** (`.github/workflows/api-watch.yml`, weekly + `workflow_dispatch`, no secrets, no box): fails when
+  the latest `IceWhaleTech/ZimaOS` release differs from `internal/tools/testdata/contract/upstream-release.txt`
+  ("new ZimaOS release: run `make contract`"), or when an IceWhale OpenAPI spec URL answers 200 again (they all 404 today).
+- **Live contract autopilot** (Multica, agent Operator, Mondays 08:00 `Europe/Lisbon`, runs on the daemon host that
+  can reach the box): runs `make contract` and, only on drift, creates one unassigned `backlog` issue
+  `ZimaOS API drift <date> (<old>→<new>)` holding the shape diff, failing required paths and versions.
+
+Create the credentials file on the daemon host (keys only, never commit or echo it):
+
+    mkdir -p ~/.config/zimaos-mcp && install -m 600 /dev/null ~/.config/zimaos-mcp/contract.env
+    # then edit it to contain: ZIMAOS_URL=...  ZIMAOS_USERNAME=...  ZIMAOS_PASSWORD=...
+
+Fix loop for a drift issue: 1. `make contract-update`; 2. review `git diff internal/tools/testdata`; 3. adapt the
+parser and add a regression test from the new fixture; 4. bump the Compatibility line (and `upstream-release.txt`);
+5. merge to `main` and push.
+
 Live write canary (human-run only, **changes the live box**):
 
     make canary CONFIRM=zimaos.local                              # install, stop, start, restart, remove
