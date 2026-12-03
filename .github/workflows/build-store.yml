@@ -22,7 +22,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["store/**", ".github/workflows/build-store.yml"]
+    paths: ["store/**", "scripts/build_dist.sh", "scripts/restore_service_xcasaos.py", ".github/workflows/build-store.yml"]
 
 permissions:
   contents: read
@@ -37,14 +37,13 @@ jobs:
       - name: Validate source compose
         run: docker compose -f store/Apps/zimaos-mcp/docker-compose.yml config -q
       - name: Build dist
-        uses: IceWhaleTech/build-appstore-action@v1
-        with:
-          source: store
-          output: dist
-          # Final public URL of dist/ (GitHub Pages: gh-pages branch via jsDelivr or the pages URL).
-          base-url: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
-          cache-file: .cache/build_appstore/image-size-cache.json
-          digest-cache-file: .cache/build_appstore/image-digest-cache.json
+        # Runs the upstream builder, then restores service-level x-casaos (env labels) it strips.
+        env:
+          # Final public URL of dist/ (GitHub Pages).
+          BASE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
+        run: ./scripts/build_dist.sh
+      - name: Verify env labels survived the build
+        run: 'grep -rq "container: ZIMAOS_URL" dist'
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
