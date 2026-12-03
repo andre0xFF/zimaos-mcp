@@ -58,7 +58,7 @@ func fail(err error) (*mcp.CallToolResult, any, error) {
 func data(raw []byte, f func(any) any) (*mcp.CallToolResult, any, error) {
 	var env map[string]any
 	if err := json.Unmarshal(raw, &env); err != nil {
-		return fail(err)
+		return fail(badJSON(raw, err))
 	}
 	v, ok := env["data"]
 	if !ok {
@@ -175,4 +175,16 @@ func missingConfig(base, user, pass string) []string {
 		}
 	}
 	return m
+}
+
+// badJSON explains an undecodable ZimaOS response; an empty body or one cut at
+// respBodyMax would otherwise surface as a bare "unexpected end of JSON input".
+func badJSON(raw []byte, err error) error {
+	switch {
+	case len(raw) == 0:
+		return errors.New("ZimaOS returned an empty response body")
+	case len(raw) >= respBodyMax:
+		return fmt.Errorf("ZimaOS response exceeds %d MiB and was truncated: %w", respBodyMax>>20, err)
+	}
+	return fmt.Errorf("ZimaOS returned invalid JSON: %w", err)
 }
