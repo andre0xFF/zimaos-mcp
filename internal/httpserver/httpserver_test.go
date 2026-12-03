@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -58,7 +59,10 @@ func TestHTTPListTools(t *testing.T) {
 
 func TestHTTPAuthRejected(t *testing.T) {
 	srv := testHTTP(t, "s3cret")
-	for name, hdr := range map[string]string{"none": "", "wrong": "Bearer nope", "no prefix": "s3cret", "empty": "Bearer "} {
+	for name, hdr := range map[string]string{
+		"none": "", "wrong": "Bearer nope", "no prefix": "s3cret", "empty": "Bearer ",
+		"lowercase scheme": "bearer s3cret", "wrong scheme": "Basic s3cret", "extra space": "Bearer  s3cret",
+	} {
 		req, _ := http.NewRequest("POST", srv.URL+"/mcp", strings.NewReader(`{}`))
 		if hdr != "" {
 			req.Header.Set("Authorization", hdr)
@@ -67,10 +71,17 @@ func TestHTTPAuthRejected(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		resp.Body.Close()
 		if resp.StatusCode != 401 {
 			t.Errorf("%s: status %d, want 401", name, resp.StatusCode)
 		}
+		body, err := io.ReadAll(resp.Body)
+		if err != nil {
+			t.Errorf("%s: read body: %v", name, err)
+		}
+		if strings.Contains(string(body), "s3cret") {
+			t.Errorf("%s: response leaked configured token: %q", name, body)
+		}
+		resp.Body.Close()
 	}
 }
 
@@ -96,6 +107,79 @@ func TestHealthzNoAuth(t *testing.T) {
 	b, _ := io.ReadAll(resp.Body)
 	if resp.StatusCode != 200 || strings.TrimSpace(string(b)) != "ok" {
 		t.Fatalf("%d %q", resp.StatusCode, b)
+	}
+	if strings.Contains(string(b), "s3cret") {
+		t.Fatalf("/healthz leaked the configured token: %q", b)
+	}
+}
+
+func TestHTTPConcurrentClients(t *testing.T) {
+	srv := testHTTP(t, "s3cret")
+	const clients = 12
+	var wg sync.WaitGroup
+	errs := make(chan error, clients)
+	for range clients {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			cl := mcp.NewClient(&mcp.Implementation{Name: "concurrent-test", Version: "1"}, nil)
+			sess, err := cl.Connect(context.Background(), &mcp.StreamableClientTransport{
+				Endpoint: srv.URL + "/mcp", HTTPClient: &http.Client{Transport: bearerRT{"s3cret"}},
+			}, nil)
+			if err != nil {
+				errs <- err
+				return
+			}
+			defer sess.Close()
+			for range 2 {
+				if _, err := sess.ListTools(context.Background(), nil); err != nil {
+					errs <- err
+					return
+				}
+			}
+		}()
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		t.Error(err)
+	}
+}
+
+func TestHTTPRejectsWrongContentTypeAndLargeMalformedBody(t *testing.T) {
+	srv := testHTTP(t, "")
+	tests := []struct {
+		name        string
+		contentType string
+		body        string
+	}{
+		{name: "wrong content type", contentType: "text/plain", body: `{}`},
+		{name: "large malformed body", contentType: "application/json", body: strings.Repeat("x", 1<<20)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			req, err := http.NewRequest(http.MethodPost, srv.URL+"/mcp", strings.NewReader(tt.body))
+			if err != nil {
+				t.Fatal(err)
+			}
+			req.Header.Set("Content-Type", tt.contentType)
+			resp, err := http.DefaultClient.Do(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer resp.Body.Close()
+			if resp.StatusCode < 400 || resp.StatusCode >= 500 {
+				t.Fatalf("status %d, want a client error", resp.StatusCode)
+			}
+		})
+	}
+	resp, err := http.Get(srv.URL + "/healthz")
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("server stopped responding after invalid request: status %d", resp.StatusCode)
 	}
 }
 
