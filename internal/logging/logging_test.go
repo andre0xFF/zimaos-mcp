@@ -1,4 +1,4 @@
-package main
+package logging
 
 import (
 	"bytes"
@@ -12,7 +12,7 @@ func TestSetupLogging(t *testing.T) {
 	defer slog.SetDefault(old)
 
 	var b bytes.Buffer
-	setupLogging(&b, "warn", "json")
+	Setup(&b, "warn", "json")
 	slog.Info("hidden")
 	slog.Warn("shown", "k", "v")
 	out := b.String()
@@ -21,14 +21,14 @@ func TestSetupLogging(t *testing.T) {
 	}
 
 	b.Reset()
-	setupLogging(&b, "bogus", "xml")
+	Setup(&b, "bogus", "xml")
 	if !strings.Contains(b.String(), "ZIMAOS_LOG_LEVEL") || !strings.Contains(b.String(), "ZIMAOS_LOG_FORMAT") {
 		t.Fatalf("expected warnings, got %q", b.String())
 	}
 }
 
 func TestLogPathStripsQuery(t *testing.T) {
-	if got := logPath("/v1/x?secret=1"); got != "/v1/x" {
+	if got := Path("/v1/x?secret=1"); got != "/v1/x" {
 		t.Fatal(got)
 	}
 }

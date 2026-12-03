@@ -4,4 +4,4 @@
 # and the error paths. No ZimaOS credentials or network needed.
 set -eu
 cd "$(dirname "$0")/../.."
-exec go test -race -count=1 -run 'Stdio' -v .
+exec go test -race -count=1 -run 'Stdio' -v ./cmd/zimaos-mcp
