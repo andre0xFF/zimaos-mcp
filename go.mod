@@ -1,4 +1,4 @@
-module zimaos-mcp
+module github.com/andre0xFF/zimaos-mcp
 
 go 1.27.4
 
