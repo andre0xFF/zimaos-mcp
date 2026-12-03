@@ -1,0 +1,37 @@
+# QA checklist: packaging, store dist and docs
+
+Rerun before a release. No ZimaOS credentials needed; Docker is used only with dummy values.
+
+## One command
+
+    scripts/qa/packaging.sh          # SKIP_DOCKER=1 / SKIP_DIST=1 skip the slow parts
+
+It covers: `make test` (go vet + `go test -race`), `make build` with the version injected via ldflags, `docker build`,
+the container answering `/healthz`, non-root user, HEALTHCHECK, no credentials in the image env, `scripts/build_dist.sh`
+run twice (deterministic apart from upstream timestamps in `index.json` and the gzip header), service-level `x-casaos`
+env labels restored in `dist/`, empty env values, and author/developer in `meta.json`.
+`build_dist.sh` needs network (pip, the upstream build script, registry digests).
+
+## Covered by `go test` (`docs_test.go`)
+
+- Every `ZIMAOS_*` variable the code reads is in the README, and the README names no variable the code ignores.
+- Every registered tool is in the README, and the README names no tool the code does not register.
+- No README shell snippet puts a `# comment` after a line-continuation backslash.
+- Store compose: image tag equals `x-casaos.version`; author, developer, id and title set; `index: /healthz`, port 8080;
+  amd64 and arm64; every env entry labelled, empty and read by the code; URL, username and password present.
+- Dockerfile: non-root `USER`, `HEALTHCHECK` on `/healthz`, version via ldflags, no credential `ENV`/`ARG`, `.git` in `.dockerignore`.
+
+## Manual checks
+
+- [ ] README connection snippets: start `ZIMAOS_MCP_LISTEN=:8080 ZIMAOS_MCP_TOKEN=t ./zimaos-mcp` against a fake ZimaOS and run
+      `claude mcp add --transport http zimaos http://localhost:8080/mcp --header "Authorization: Bearer t"`, then `claude mcp list`.
+- [ ] Stdio snippet: `claude mcp add zimaos -e ZIMAOS_URL=... -- ./zimaos-mcp` (see `smoke.sh`).
+- [ ] After `scripts/build_dist.sh`, open `dist/apps/*/docker-compose.yml`: service `x-casaos.envs` present.
+- [ ] Live install through the ZimaOS store (run by the coordinator on zimanode.home).
+
+## Known limitations
+
+- The ZimaOS `x-casaos.envs` schema has no "secret" flag, so `ZIMAOS_PASSWORD` is labelled but not masked in the UI.
+- Dockerfile base images (`golang:1.27`, `alpine:3.20`) are tag-pinned, not digest-pinned; the HEALTHCHECK port is fixed at 8080
+  even if `ZIMAOS_MCP_LISTEN` is overridden.
+- The `Build store` GitHub workflow uses the upstream action, which strips service-level `x-casaos`; only `scripts/build_dist.sh` restores it.
