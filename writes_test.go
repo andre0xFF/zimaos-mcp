@@ -201,3 +201,14 @@ func TestWriteToolsRegistration(t *testing.T) {
 		t.Error("remove must be destructive")
 	}
 }
+
+func TestStoreComposeUnwrapsComposeKey(t *testing.T) {
+	raw := []byte(`{"data":{"compose":{"name":"memos","services":{"m":{"image":"x"}}},"x-casaos":{}}}`)
+	y, err := storeCompose(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(y), "name: memos") || strings.Contains(string(y), "x-casaos") {
+		t.Fatalf("unexpected: %s", y)
+	}
+}
