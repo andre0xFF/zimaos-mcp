@@ -9,8 +9,8 @@ Proof of concept: LAN/VPN use only, never expose the API publicly.
 
 `zimaos_app_install_compose` rejects composes whose services use `privileged: true`, `pid: host`, `ipc: host`,
 any `cap_add`, `devices` or `volumes_from`, `network_mode: container:…`/`service:…` (`host` is fine), or a bind mount of
-`/`, `/etc`, `/root`, `/boot` or `/var/run/docker.sock` (paths are normalised first). The error lists every violation
-and nothing is posted. Set `ZIMAOS_ALLOW_PRIVILEGED=1` to bypass the check. Store installs are exempt.
+`/`, `/etc`, `/root`, `/boot` or `/var/run/docker.sock` (the server normalises paths first). The error lists every violation
+and the server posts nothing. Set `ZIMAOS_ALLOW_PRIVILEGED=1` to bypass the check. Store installs are exempt.
 
 | Tool | Endpoint |
 |---|---|
@@ -20,37 +20,37 @@ and nothing is posted. Set `ZIMAOS_ALLOW_PRIVILEGED=1` to bypass the check. Stor
 | `zimaos_storage` | `GET /v2/local_storage/storage` |
 | `zimaos_raid` | `GET /v2/local_storage/raid` |
 | `zimaos_apps` | `GET /v2/app_management/web/appgrid` (trimmed) |
-| `zimaos_store_apps(query?, category?)` | `GET /v2/app_management/apps[?category=]`; search the store (max 100), returns the `store_app_id` for `zimaos_app_install_store` |
-| `zimaos_version` | probes `/v2/zimaos/zimaos/version`, `/v1/sys/version`, `/v2/zimaos/info` |
+| `zimaos_version` | probes `/v2/zimaos/zimaos/version`, `/v1/sys/version`, `/v1/sys/version/current`, `/v2/zimaos/info`. Uses the first that answers 200 |
+| `zimaos_store_apps(query, category)` | `GET /v2/app_management/apps` (optional `?category=`). Filters by `query`. Returns at most 100 apps with `store_app_id`, title, category, tagline, port and `installed`. Use the `store_app_id` with `zimaos_app_install_store` |
 
 ### Raw GET (opt-in, debugging)
 
-`zimaos_api_get(path)` is registered only when `ZIMAOS_ALLOW_RAW_GET=1`, independently of `ZIMAOS_ALLOW_WRITE`.
-It sends an authenticated GET to the configured `ZIMAOS_URL` and returns the body as-is (JSON compact and not
-unwrapped from `data`, otherwise text), truncated at 64 KiB with a `[truncated N bytes]` note.
+`zimaos_api_get(path)` exists only when `ZIMAOS_ALLOW_RAW_GET=1`. `ZIMAOS_ALLOW_WRITE` has no effect on it.
+It sends an authenticated GET to the configured `ZIMAOS_URL`. It returns the body as-is (JSON compact and not
+unwrapped from `data`, otherwise text). It truncates the body at 64 KiB and adds a `[truncated N bytes]` note.
 The path must start with `/v1/` or `/v2/`, may carry a query string, and must not contain `..`, `//`, `\`, `#`,
 percent-encoded dots or slashes, spaces or control characters.
 Secret guard: `/v2/app_management/compose` (the list and `/{name}` with sub-paths) and `/v1/users/…` are refused,
-because they return compose env values or account data. Store compose (`/v2/app_management/apps/…`) is allowed.
+because they return compose env values or account data. The tool allows store compose (`/v2/app_management/apps/…`).
 
 ### Write tools (opt-in)
 
-Not registered at all unless `ZIMAOS_ALLOW_WRITE=1` is set in the server's environment.
+The server does not register them unless `ZIMAOS_ALLOW_WRITE=1` is in its environment.
 Each submits the async operation, then polls `appgrid` (every 2s) and reports the final status.
-The timeout defaults to 120s and is set with `ZIMAOS_WRITE_TIMEOUT` (a Go duration such as `300s` or `5m`;
-invalid or non-positive values log a warning and use the default).
-A timeout is **not** an error: the result says the operation is still in progress with the last status seen,
-and the client/agent should check `zimaos_apps` rather than resubmit. Installs fail up front, with no POST,
+The timeout is 120s by default. Change it with `ZIMAOS_WRITE_TIMEOUT` (a Go duration such as `300s` or `5m`).
+Invalid or non-positive values log a warning and use the default.
+A timeout is **not** an error. The result says the operation is still in progress and gives the last status seen.
+The client or agent must check `zimaos_apps` and must not resubmit. Installs fail up front, with no POST,
 if an app of that name already exists. If the client sends a progress token, each poll emits a progress notification with the current status.
 
 | Tool | Endpoint |
 |---|---|
-| `zimaos_app_install_compose(yaml)` | `POST /v2/app_management/compose`; app name is the YAML's top-level `name:`; polls until `running` |
-| `zimaos_app_install_store(store_app_id)` | `GET /v2/app_management/apps/{id}/compose`, fetched as YAML (`Accept: application/yaml`), `networks.*.external` bools normalised, posts it, polls until `running` |
-| `zimaos_app_remove(name, delete_data)` | `DELETE /v2/app_management/compose/{name}?delete_config_folder=<delete_data>`; polls until the app is gone (destructive) |
-| `zimaos_app_control(name, action)` | `PUT /v2/app_management/compose/{name}/status` with JSON string body `"start"`, `"stop"` or `"restart"`; fails if the app is not installed; polls until running (start/restart) or not running (stop) |
+| `zimaos_app_install_compose(yaml)` | `POST /v2/app_management/compose`. The app name is the YAML's top-level `name:`. Polls until `running` |
+| `zimaos_app_install_store(store_app_id)` | `GET /v2/app_management/apps/{id}/compose`, get as YAML (`Accept: application/yaml`). Normalises `networks.*.external` booleans, posts the YAML, and polls until `running` |
+| `zimaos_app_remove(name, delete_data)` | `DELETE /v2/app_management/compose/{name}?delete_config_folder=<delete_data>`. Polls until the app is gone (destructive) |
+| `zimaos_app_control(name, action)` | `PUT /v2/app_management/compose/{name}/status` with JSON string body `"start"`, `"stop"` or `"restart"`. Fails if the app is not installed. Polls until running (start/restart) or not running (stop) |
 
-App names must match `^[a-z0-9][a-z0-9_-]*$` (validated before any request).
+App names must match `^[a-z0-9][a-z0-9_-]*$` (the server checks them before any request).
 
 Auth: logs in at `POST /v1/users/login` on first use, keeps the token in memory, and re-logs in once on a 401.
 
@@ -59,13 +59,13 @@ Auth: logs in at `POST /v1/users/login` on first use, keeps the token in memory,
     make build                    # needs Go 1.27.4+ (see go.mod); or: go build -o zimaos-mcp .
     ./zimaos-mcp -version         # prints the build version and exits (no env vars needed)
 
-`make test` runs `go vet` and `go test -race`; `make cover` prints coverage.
+`make test` runs `go vet` and `go test -race`. `make cover` prints coverage.
 
 ## Connect a client over stdio
 
-Any MCP client can launch the binary as a stdio server. Give it the command (the absolute path to `zimaos-mcp`)
+Any MCP client can start the binary as a stdio server. Give it the command (the absolute path to `zimaos-mcp`)
 and these env vars: `ZIMAOS_URL`, `ZIMAOS_USERNAME`, `ZIMAOS_PASSWORD`, plus the optional `ZIMAOS_ALLOW_WRITE`,
-`ZIMAOS_WRITE_TIMEOUT`, `ZIMAOS_ALLOW_RAW_GET` and `ZIMAOS_ALLOW_PRIVILEGED`.
+`ZIMAOS_WRITE_TIMEOUT`, `ZIMAOS_ALLOW_PRIVILEGED` and `ZIMAOS_ALLOW_RAW_GET`.
 
 Generic `mcpServers` JSON, accepted by most clients (Cursor, Claude Desktop, Cline and others):
 
@@ -91,15 +91,23 @@ Example with Claude Code:
       -e ZIMAOS_PASSWORD=<password> \
       -- /absolute/path/to/zimaos-mcp
 
-Optional extra `-e` flags (put them before the `--`): `ZIMAOS_ALLOW_WRITE=1` enables the write tools,
-`ZIMAOS_WRITE_TIMEOUT=300s` sets the write-tool wait (default 120s), `ZIMAOS_ALLOW_RAW_GET=1` enables `zimaos_api_get`,
-and `ZIMAOS_ALLOW_PRIVILEGED=1` disables the compose safety check.
+Optional env vars, added with more `-e` flags (or in the `env` block):
 
-Credentials come only from env vars; nothing is hardcoded.
+| Variable | Effect |
+|---|---|
+| `ZIMAOS_ALLOW_WRITE=1` | Registers the write tools. |
+| `ZIMAOS_WRITE_TIMEOUT=300s` | Wait time of write tools. Default `120s`. |
+| `ZIMAOS_ALLOW_PRIVILEGED=1` | Disables the compose safety check. |
+| `ZIMAOS_ALLOW_RAW_GET=1` | Registers `zimaos_api_get`. |
+
+Credentials come only from env vars. The code contains no credentials.
 
 ## Install from the ZimaOS app store
 
-Prerequisites: a ZimaOS v2 box that can reach the published store and the container registry, and a ZimaOS user for the server to log in as.
+Prerequisites:
+
+- A ZimaOS v2 box that can reach the published store and the container registry.
+- A ZimaOS user for the server to log in as.
 
 1. In ZimaOS, open **App Store** -> **Community Store** and add the store source URL: `<BASE_URL>/store.json`.
    `<BASE_URL>` is the public URL of the built `dist/` folder (the `BASE_URL` of `scripts/build_dist.sh`, for example `https://andre0xff.github.io/<repo>`).
@@ -107,15 +115,15 @@ Prerequisites: a ZimaOS v2 box that can reach the published store and the contai
 3. Fill in the environment variables on the install screen:
    - `ZIMAOS_URL`, `ZIMAOS_USERNAME`, `ZIMAOS_PASSWORD`: required. The server logs in to ZimaOS with these.
    - `ZIMAOS_MCP_TOKEN`: set a long random string. Clients must send it as a bearer token.
+   - `ZIMAOS_ALLOW_RAW_GET`: leave empty, or set to `1` to enable the `zimaos_api_get` debug tool.
    - `ZIMAOS_ALLOW_WRITE`: leave empty for read-only tools, or set to `1` to enable the write tools.
-4. Optional: `ZIMAOS_ALLOW_RAW_GET`, `ZIMAOS_WRITE_TIMEOUT` and `ZIMAOS_ALLOW_PRIVILEGED` are not fields of the store compose; add them as custom environment variables in the app's Settings if needed.
-5. Start the app. Port `8080` serves MCP at `/mcp`. The app has no web interface: its open button shows `/healthz`, which returns `ok`.
+4. Start the app. Port `8080` serves MCP at `/mcp`. The app has no web interface: its open button shows `/healthz`, which returns `ok`.
 
 Expected result: `http://zimanode.home:8080/healthz` returns `ok`.
 
 ### First run: unconfigured state
 
-The store compose ships the variables empty and labels each one (service-level `x-casaos.envs`; `scripts/build_dist.sh` restores it after the upstream build strips it). ZimaOS may still install the app without asking for them. In HTTP mode the server does not exit when `ZIMAOS_URL`, `ZIMAOS_USERNAME` or `ZIMAOS_PASSWORD` is missing. It stays up so ZimaOS shows the app as running:
+The store compose ships the variables empty and labels each one (service-level `x-casaos.envs`). `scripts/build_dist.sh` restores it after the upstream build removes it. ZimaOS may still install the app without asking for them. In HTTP mode the server does not exit when `ZIMAOS_URL`, `ZIMAOS_USERNAME` or `ZIMAOS_PASSWORD` is missing. It stays up so ZimaOS shows the app as running:
 
 - `/healthz` returns `200` with `not configured: missing ZIMAOS_URL, ...` (variable names only, never values).
 - `/mcp` returns `503` with the same message.
@@ -153,7 +161,7 @@ Run `claude mcp list` to check the connection.
 - Use on a LAN or VPN only. Never expose port `8080` to the internet.
 - Set `ZIMAOS_MCP_TOKEN`. Without it, `/mcp` accepts any client.
 - Write tools are off unless `ZIMAOS_ALLOW_WRITE=1`. Keep them off if you only need to read.
-- `zimaos_api_get` is off unless `ZIMAOS_ALLOW_RAW_GET=1`; it refuses compose and user endpoints.
+- `zimaos_api_get` is off unless `ZIMAOS_ALLOW_RAW_GET=1`. It refuses compose and user endpoints.
 - The compose safety check stays on unless `ZIMAOS_ALLOW_PRIVILEGED=1`.
 - This repository holds no credentials. Set them only as environment variables on the app or the client.
 
@@ -175,13 +183,13 @@ By default the server speaks MCP over stdio. Set `ZIMAOS_MCP_LISTEN` (e.g. `:808
     # example client registration (Claude Code); any streamable HTTP client works
     claude mcp add --transport http zimaos http://localhost:8080/mcp --header "Authorization: Bearer <token>"
 
-- `ZIMAOS_MCP_TOKEN`: when set, `/mcp` requires `Authorization: Bearer <token>` (401 otherwise). Listening on a non-loopback address without a token logs a warning; keep such a server on a trusted LAN/VPN only.
+- `ZIMAOS_MCP_TOKEN`: when set, `/mcp` requires `Authorization: Bearer <token>` (401 otherwise). Listening on a non-loopback address without a token logs a warning. Keep such a server on a trusted LAN/VPN only.
 - `/healthz` needs no auth and returns 200 (for Docker healthchecks).
 - SIGTERM/SIGINT shut the server down gracefully.
 
 ## Container image
 
-    make image                                   # local build, tagged ghcr.io/andre0xff/zimaos-mcp:<git version>
+    make image                                   # local build, tagged ghcr.io/owner/zimaos-mcp:<git version>
     make image-push IMAGE=ghcr.io/andre0xff/zimaos-mcp VERSION=0.1.0    # multi-arch (amd64+arm64) push
 
 The image runs as a non-root user, listens on `:8080` (`ZIMAOS_MCP_LISTEN`) and has a `/healthz` HEALTHCHECK. Registry: `ghcr.io`, always pushed with a pinned version tag (not only `latest`).
@@ -197,4 +205,4 @@ Lists the tools and calls each one, printing only byte counts and error flags.
     go vet ./...
     go test ./... -race
 
-Tests use `net/http/httptest` mocks; no ZimaOS instance or credentials are needed.
+Tests use `net/http/httptest` mocks. You do not need a ZimaOS instance or credentials.
