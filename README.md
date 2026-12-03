@@ -5,7 +5,7 @@ MCP server (read-only by default) for the ZimaOS HTTP API, written in Go with th
 It works with any MCP client, over stdio or streamable HTTP.
 Proof of concept: LAN/VPN use only, never expose the API publicly.
 
-Compatibility: tested against ZimaOS unknown (not exposed by the API).
+Compatibility: tested against ZimaOS 1.8.0.
 
 ## Tools
 
@@ -264,7 +264,7 @@ names paths and types only, never a value. New keys are reported as information.
 redacts by default (every string becomes `s<N>`, every number `0`, except a short per-endpoint allowlist),
 then re-reads what it wrote and deletes it if a live string, credential, host, IP or MAC is in it. After
 an update, review `git diff internal/tools/testdata` and update the "Compatibility" line above if
-`zimaos-version.txt` changed. The endpoint list lives in `internal/tools/endpoints.go`.
+`zimaos-version.txt` changed. ZimaOS does not expose its version over the API, so set `zimaos-version.txt` by hand after an OS update; `make contract-update` keeps it. The endpoint list lives in `internal/tools/endpoints.go`.
 
 Scheduled drift detection (OUTS-198), two independent jobs:
 

@@ -200,6 +200,15 @@ func TestContract(t *testing.T) {
 			version = s
 		}
 	}
+	// ZimaOS does not expose its version over the API, so the owner records it by hand
+	// in zimaos-version.txt; keep that value instead of overwriting it with "unknown".
+	if strings.HasPrefix(version, "unknown") {
+		if b, err := os.ReadFile(filepath.Join(contractDir, "zimaos-version.txt")); err == nil {
+			if manual := strings.TrimSpace(string(b)); manual != "" && !strings.HasPrefix(manual, "unknown") {
+				version = manual
+			}
+		}
+	}
 	t.Logf("ZimaOS version: %s", version)
 
 	// 1. Required paths: the fields our parsers read.
