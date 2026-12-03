@@ -1,0 +1,24 @@
+{
+  "data": [
+    {
+      "avail": "string",
+      "creating": "bool",
+      "disk_type": "string",
+      "drive_name": "string",
+      "fs_type": "string",
+      "health": "bool",
+      "mount_point": "string",
+      "name": "string",
+      "path": "string",
+      "percentage_used": "number",
+      "persisted_in": "string",
+      "power_on_hours": "number",
+      "read_only": "bool",
+      "size": "string",
+      "used": "string",
+      "uuid": "string",
+      "vendor": "string"
+    }
+  ],
+  "message": "string"
+}
