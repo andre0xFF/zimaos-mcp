@@ -116,7 +116,7 @@ func storeEntries(v any) (map[string]map[string]any, error) {
 func storeApps(raw []byte, query string) (*mcp.CallToolResult, any, error) {
 	var env map[string]any
 	if err := json.Unmarshal(raw, &env); err != nil {
-		return fail(err)
+		return fail(badJSON(raw, err))
 	}
 	d, ok := env["data"].(map[string]any)
 	if !ok {
