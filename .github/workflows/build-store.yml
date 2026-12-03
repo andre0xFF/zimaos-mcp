@@ -1,0 +1,28 @@
+name: Build store
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["store/**", ".github/workflows/build-store.yml"]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate source compose
+        run: docker compose -f store/Apps/zimaos-mcp/docker-compose.yml config -q
+      - name: Build dist
+        uses: IceWhaleTech/build-appstore-action@v1
+        with:
+          source: store
+          output: dist
+          # Final public URL of dist/ (GitHub Pages: gh-pages branch via jsDelivr or the pages URL).
+          base-url: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
+          cache-file: .cache/build_appstore/image-size-cache.json
+          digest-cache-file: .cache/build_appstore/image-digest-cache.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: store-dist
+          path: dist
