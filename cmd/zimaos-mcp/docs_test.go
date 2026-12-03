@@ -1,7 +1,9 @@
 package main
 
 import (
+	"io/fs"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -12,26 +14,39 @@ import (
 // Packaging/docs QA (OUTS-187): the README, the store compose and the code
 // must agree. Pure file checks; no network, no Docker.
 
+// repoRoot is the module root relative to this package directory.
+const repoRoot = "../.."
+
+// readFile reads p, a path relative to the repository root.
 func readFile(t *testing.T, p string) string {
 	t.Helper()
-	b, err := os.ReadFile(p)
+	b, err := os.ReadFile(filepath.Join(repoRoot, p))
 	if err != nil {
 		t.Fatal(err)
 	}
 	return string(b)
 }
 
-// codeSource concatenates the non-test Go sources.
+// codeSource concatenates the non-test Go sources under cmd/ and internal/.
 func codeSource(t *testing.T) string {
 	t.Helper()
-	ents, err := os.ReadDir(".")
-	if err != nil {
-		t.Fatal(err)
-	}
 	var sb strings.Builder
-	for _, e := range ents {
-		if n := e.Name(); strings.HasSuffix(n, ".go") && !strings.HasSuffix(n, "_test.go") {
-			sb.WriteString(readFile(t, n))
+	for _, dir := range []string{"cmd", "internal"} {
+		err := filepath.WalkDir(filepath.Join(repoRoot, dir), func(p string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if n := d.Name(); !d.IsDir() && strings.HasSuffix(n, ".go") && !strings.HasSuffix(n, "_test.go") {
+				b, err := os.ReadFile(p)
+				if err != nil {
+					return err
+				}
+				sb.Write(b)
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
 		}
 	}
 	return sb.String()
