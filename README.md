@@ -14,6 +14,7 @@ Proof of concept: LAN/VPN use only, never expose the API publicly.
 | `zimaos_storage` | `GET /v2/local_storage/storage` |
 | `zimaos_raid` | `GET /v2/local_storage/raid` |
 | `zimaos_apps` | `GET /v2/app_management/web/appgrid` (trimmed) |
+| `zimaos_version` | probes `/v2/zimaos/zimaos/version`, `/v1/sys/version`, `/v2/zimaos/info` |
 
 Auth: logs in at `POST /v1/users/login` on first use, keeps the token in memory, and re-logs in once on a 401.
 
@@ -36,3 +37,10 @@ Credentials come only from env vars; nothing is hardcoded.
     ZIMAOS_URL=... ZIMAOS_USERNAME=... ZIMAOS_PASSWORD=... ./smoke.sh
 
 Lists the tools and calls each one, printing only byte counts and error flags.
+
+## Development
+
+    go vet ./...
+    go test ./... -race
+
+Tests use `net/http/httptest` mocks; no ZimaOS instance or credentials are needed.
