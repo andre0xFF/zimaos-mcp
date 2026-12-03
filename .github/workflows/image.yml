@@ -1,3 +1,18 @@
+# Publish image
+#
+# What it does: Builds the Docker image of the ZimaOS MCP server for
+# linux/amd64 and linux/arm64, and pushes it to GitHub Container Registry
+# as `ghcr.io/andre0xff/zimaos-mcp:<version>`.
+#
+# When it runs:
+#   - When a tag that starts with `v` is pushed (for example `v0.2.0`).
+#     The image version is the tag name without the `v`.
+#   - Manually, from the Actions tab. A manual run has no tag, so it
+#     publishes version `0.1.0`.
+#
+# Needs: no extra secrets. It logs in to ghcr.io with the built-in
+# GITHUB_TOKEN (permission `packages: write`).
+
 name: Publish image
 
 on:

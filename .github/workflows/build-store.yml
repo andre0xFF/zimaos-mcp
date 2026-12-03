@@ -1,3 +1,21 @@
+# Build store
+#
+# What it does: Builds the ZimaOS app store from the `store/` folder and
+# publishes it to GitHub Pages. Users add the resulting Pages URL as a
+# custom app store in ZimaOS to install the ZimaOS MCP app.
+#
+# When it runs:
+#   - On every push to `main` that changes `store/**` or this file.
+#   - Manually, from the Actions tab (workflow_dispatch).
+#
+# Steps:
+#   1. Check that `store/Apps/zimaos-mcp/docker-compose.yml` is valid.
+#   2. Build the store into `dist/` with IceWhaleTech/build-appstore-action.
+#   3. Upload `dist/` and deploy it to GitHub Pages.
+#
+# Needs: GitHub Pages enabled for the repository (source: GitHub Actions).
+# No extra secrets are needed.
+
 name: Build store
 
 on:
