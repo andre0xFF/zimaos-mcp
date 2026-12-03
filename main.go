@@ -46,7 +46,7 @@ func addGet(s *mcp.Server, c *client, name, desc, path string, f func(any) any) 
 	mcp.AddTool(s, &mcp.Tool{Name: name, Description: desc,
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}},
 		func(ctx context.Context, _ *mcp.CallToolRequest, _ noArgs) (*mcp.CallToolResult, any, error) {
-			raw, err := c.get(path)
+			raw, err := c.get(ctx, path)
 			if err != nil {
 				return fail(err)
 			}

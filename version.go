@@ -15,9 +15,9 @@ const versionUnavailable = "ZimaOS version is not exposed by this ZimaOS (probed
 
 // probeVersion returns the first candidate endpoint that answers 200.
 // 404s are skipped; any other error aborts the probe.
-func probeVersion(c *client) (*mcp.CallToolResult, any, error) {
+func probeVersion(ctx context.Context, c *client) (*mcp.CallToolResult, any, error) {
 	for _, p := range versionCandidates {
-		raw, err := c.get(p)
+		raw, err := c.get(ctx, p)
 		if err == nil {
 			return data(raw, nil)
 		}
@@ -35,6 +35,6 @@ func addVersion(s *mcp.Server, c *client) {
 		Description: fmt.Sprintf("ZimaOS version/info; probes %d candidate endpoints, reports if none is exposed.", len(versionCandidates)),
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}},
 		func(ctx context.Context, _ *mcp.CallToolRequest, _ noArgs) (*mcp.CallToolResult, any, error) {
-			return probeVersion(c)
+			return probeVersion(ctx, c)
 		})
 }

@@ -32,8 +32,8 @@ type writer struct {
 }
 
 // appStatus returns the appgrid status of the named app ("" if absent).
-func (w *writer) appStatus(name string) (string, error) {
-	raw, err := w.c.get(appgridPath)
+func (w *writer) appStatus(ctx context.Context, name string) (string, error) {
+	raw, err := w.c.get(ctx, appgridPath)
 	if err != nil {
 		return "", err
 	}
@@ -58,7 +58,7 @@ func (w *writer) appStatus(name string) (string, error) {
 func (w *writer) poll(ctx context.Context, name string, done func(status string) bool) (string, bool, error) {
 	deadline := time.Now().Add(w.timeout)
 	for {
-		st, err := w.appStatus(name)
+		st, err := w.appStatus(ctx, name)
 		if err != nil {
 			return st, false, err
 		}
@@ -86,7 +86,7 @@ func (w *writer) install(ctx context.Context, composeYAML []byte) (*mcp.CallTool
 	if err := validName(doc.Name); err != nil {
 		return fail(fmt.Errorf("compose top-level name: %w", err))
 	}
-	if _, err := w.c.do("POST", "/v2/app_management/compose", composeYAML, "application/yaml"); err != nil {
+	if _, err := w.c.do(ctx, "POST", "/v2/app_management/compose", composeYAML, "application/yaml", ""); err != nil {
 		return fail(err)
 	}
 	st, ok, err := w.poll(ctx, doc.Name, func(s string) bool { return s == "running" })
@@ -139,7 +139,7 @@ func (w *writer) installStore(ctx context.Context, id string) (*mcp.CallToolResu
 	if id == "" {
 		return fail(errors.New("store_app_id is required"))
 	}
-	raw, err := w.c.get("/v2/app_management/apps/" + url.PathEscape(id) + "/compose")
+	raw, err := w.c.get(ctx, "/v2/app_management/apps/"+url.PathEscape(id)+"/compose")
 	if err != nil {
 		return fail(err)
 	}
@@ -159,7 +159,7 @@ func (w *writer) remove(ctx context.Context, name string, deleteData bool) (*mcp
 		return fail(err)
 	}
 	p := fmt.Sprintf("/v2/app_management/compose/%s?delete_config_folder=%t", name, deleteData)
-	if _, err := w.c.do("DELETE", p, nil, ""); err != nil {
+	if _, err := w.c.do(ctx, "DELETE", p, nil, "", ""); err != nil {
 		return fail(err)
 	}
 	st, ok, err := w.poll(ctx, name, func(s string) bool { return s == "" })
