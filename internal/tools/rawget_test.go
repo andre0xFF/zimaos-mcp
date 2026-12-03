@@ -1,4 +1,4 @@
-package main
+package tools
 
 import (
 	"context"
@@ -107,13 +107,11 @@ func TestRawGetHTTPErrorIncludesMessage(t *testing.T) {
 }
 
 func TestRawGetRegistration(t *testing.T) {
-	for flag, want := range map[string]bool{"": false, "1": true} {
-		t.Setenv("ZIMAOS_ALLOW_RAW_GET", flag)
-		t.Setenv("ZIMAOS_ALLOW_WRITE", "")
+	for _, want := range []bool{false, true} {
 		c, srv := newClient(http.NotFoundHandler())
 		ct, st := mcp.NewInMemoryTransports()
 		ctx := context.Background()
-		s := buildServer(c)
+		s := NewServer(c, Options{AllowRawGet: want})
 		if _, err := s.Connect(ctx, st, nil); err != nil {
 			t.Fatal(err)
 		}
@@ -128,7 +126,7 @@ func TestRawGetRegistration(t *testing.T) {
 			}
 		}
 		if got != want {
-			t.Errorf("flag %q: registered=%v want %v", flag, got, want)
+			t.Errorf("AllowRawGet=%v: registered=%v", want, got)
 		}
 		sess.Close()
 		srv.Close()
