@@ -20,7 +20,8 @@ and nothing is posted. Set `ZIMAOS_ALLOW_PRIVILEGED=1` to bypass the check. Stor
 | `zimaos_storage` | `GET /v2/local_storage/storage` |
 | `zimaos_raid` | `GET /v2/local_storage/raid` |
 | `zimaos_apps` | `GET /v2/app_management/web/appgrid` (trimmed) |
-| `zimaos_version` | probes `/v2/zimaos/zimaos/version`, `/v1/sys/version`, `/v2/zimaos/info` |
+| `zimaos_version` | probes `/v2/zimaos/zimaos/version`, `/v1/sys/version`, `/v1/sys/version/current`, `/v2/zimaos/info`; uses the first that answers 200 |
+| `zimaos_store_apps(query, category)` | `GET /v2/app_management/apps` (optional `?category=`); filters by `query`, returns at most 100 apps with `store_app_id`, title, category, tagline, port and `installed`. Use the `store_app_id` with `zimaos_app_install_store` |
 
 ### Raw GET (opt-in, debugging)
 
@@ -64,7 +65,7 @@ Auth: logs in at `POST /v1/users/login` on first use, keeps the token in memory,
 
 Any MCP client can launch the binary as a stdio server. Give it the command (the absolute path to `zimaos-mcp`)
 and these env vars: `ZIMAOS_URL`, `ZIMAOS_USERNAME`, `ZIMAOS_PASSWORD`, plus the optional `ZIMAOS_ALLOW_WRITE`,
-`ZIMAOS_WRITE_TIMEOUT` and `ZIMAOS_ALLOW_PRIVILEGED`.
+`ZIMAOS_WRITE_TIMEOUT`, `ZIMAOS_ALLOW_PRIVILEGED` and `ZIMAOS_ALLOW_RAW_GET`.
 
 Generic `mcpServers` JSON, accepted by most clients (Cursor, Claude Desktop, Cline and others):
 
@@ -88,10 +89,16 @@ Example with Claude Code:
       -e ZIMAOS_URL=http://zimanode.home \
       -e ZIMAOS_USERNAME=<user> \
       -e ZIMAOS_PASSWORD=<password> \
-      -e ZIMAOS_ALLOW_WRITE=1 \   # optional: enables the write tools
-      -e ZIMAOS_WRITE_TIMEOUT=300s \   # optional: write-tool wait, default 120s
-      -e ZIMAOS_ALLOW_PRIVILEGED=1 \   # optional: disable the compose safety check
       -- /absolute/path/to/zimaos-mcp
+
+Optional env vars, added with more `-e` flags (or in the `env` block):
+
+| Variable | Effect |
+|---|---|
+| `ZIMAOS_ALLOW_WRITE=1` | Registers the write tools. |
+| `ZIMAOS_WRITE_TIMEOUT=300s` | Wait time of write tools. Default `120s`. |
+| `ZIMAOS_ALLOW_PRIVILEGED=1` | Disables the compose safety check. |
+| `ZIMAOS_ALLOW_RAW_GET=1` | Registers `zimaos_api_get`. |
 
 Credentials come only from env vars; nothing is hardcoded.
 
