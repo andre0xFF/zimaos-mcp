@@ -113,7 +113,7 @@ Expected result: `http://zimanode.home:8080/healthz` returns `ok`.
 
 ### First run: unconfigured state
 
-ZimaOS may install the app without asking for the variables (the store compose ships them empty, and the v2 store build drops per-field env labels). In HTTP mode the server does not exit when `ZIMAOS_URL`, `ZIMAOS_USERNAME` or `ZIMAOS_PASSWORD` is missing. It stays up so ZimaOS shows the app as running:
+The store compose ships the variables empty and labels each one (service-level `x-casaos.envs`; `scripts/build_dist.sh` restores it after the upstream build strips it). ZimaOS may still install the app without asking for them. In HTTP mode the server does not exit when `ZIMAOS_URL`, `ZIMAOS_USERNAME` or `ZIMAOS_PASSWORD` is missing. It stays up so ZimaOS shows the app as running:
 
 - `/healthz` returns `200` with `not configured: missing ZIMAOS_URL, ...` (variable names only, never values).
 - `/mcp` returns `503` with the same message.
