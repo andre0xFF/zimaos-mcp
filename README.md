@@ -21,6 +21,16 @@ and nothing is posted. Set `ZIMAOS_ALLOW_PRIVILEGED=1` to bypass the check. Stor
 | `zimaos_apps` | `GET /v2/app_management/web/appgrid` (trimmed) |
 | `zimaos_version` | probes `/v2/zimaos/zimaos/version`, `/v1/sys/version`, `/v2/zimaos/info` |
 
+### Raw GET (opt-in, debugging)
+
+`zimaos_api_get(path)` is registered only when `ZIMAOS_ALLOW_RAW_GET=1`, independently of `ZIMAOS_ALLOW_WRITE`.
+It sends an authenticated GET to the configured `ZIMAOS_URL` and returns the body as-is (JSON compact and not
+unwrapped from `data`, otherwise text), truncated at 64 KiB with a `[truncated N bytes]` note.
+The path must start with `/v1/` or `/v2/`, may carry a query string, and must not contain `..`, `//`, `\`, `#`,
+percent-encoded dots or slashes, spaces or control characters.
+Secret guard: `/v2/app_management/compose` (the list and `/{name}` with sub-paths) and `/v1/users/…` are refused,
+because they return compose env values or account data. Store compose (`/v2/app_management/apps/…`) is allowed.
+
 ### Write tools (opt-in)
 
 Not registered at all unless `ZIMAOS_ALLOW_WRITE=1` is set in the server's environment.
@@ -72,6 +82,7 @@ Prerequisites: a ZimaOS v2 box that can reach the published store and the contai
 3. Fill in the environment variables on the install screen:
    - `ZIMAOS_URL`, `ZIMAOS_USERNAME`, `ZIMAOS_PASSWORD`: required. The server logs in to ZimaOS with these.
    - `ZIMAOS_MCP_TOKEN`: set a long random string. Clients must send it as a bearer token.
+   - `ZIMAOS_ALLOW_RAW_GET`: leave empty, or set to `1` to enable the `zimaos_api_get` debug tool.
    - `ZIMAOS_ALLOW_WRITE`: leave empty for read-only tools, or set to `1` to enable the write tools.
 4. Start the app. Port `8080` serves MCP at `/mcp`. The app has no web interface: its open button shows `/healthz`, which returns `ok`.
 
@@ -88,6 +99,7 @@ Use the value of `ZIMAOS_MCP_TOKEN` as `<token>`. Run `claude mcp list` to check
 - Use on a LAN or VPN only. Never expose port `8080` to the internet.
 - Set `ZIMAOS_MCP_TOKEN`. Without it, `/mcp` accepts any client.
 - Write tools are off unless `ZIMAOS_ALLOW_WRITE=1`. Keep them off if you only need to read.
+- `zimaos_api_get` is off unless `ZIMAOS_ALLOW_RAW_GET=1`; it refuses compose and user endpoints.
 - The compose safety check stays on unless `ZIMAOS_ALLOW_PRIVILEGED=1`.
 - This repository holds no credentials. Set them only as environment variables on the app or the client.
 

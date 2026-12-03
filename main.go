@@ -118,6 +118,9 @@ func buildServer(c *client) *mcp.Server {
 
 	addVersion(s, c)
 	addStore(s, c)
+	if os.Getenv("ZIMAOS_ALLOW_RAW_GET") == "1" {
+		addRawGet(s, c)
+	}
 	if os.Getenv("ZIMAOS_ALLOW_WRITE") == "1" {
 		addWrites(s, c, writeTimeout(os.Getenv("ZIMAOS_WRITE_TIMEOUT")))
 	}
