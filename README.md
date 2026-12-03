@@ -62,6 +62,45 @@ Auth: logs in at `POST /v1/users/login` on first use, keeps the token in memory,
 
 Credentials come only from env vars; nothing is hardcoded.
 
+## Install from the ZimaOS app store
+
+Prerequisites: a ZimaOS v2 box that can reach the published store and the container registry, and a ZimaOS user for the server to log in as.
+
+1. In ZimaOS, open **App Store** -> **Community Store** and add the store source URL: `<BASE_URL>/store.json`.
+   `<BASE_URL>` is the public URL of the built `dist/` folder (the `BASE_URL` of `scripts/build_dist.sh`, for example `https://<owner>.github.io/<repo>`).
+2. Open the **ZimaOS MCP** app and click **Install**.
+3. Fill in the environment variables on the install screen:
+   - `ZIMAOS_URL`, `ZIMAOS_USERNAME`, `ZIMAOS_PASSWORD`: required. The server logs in to ZimaOS with these.
+   - `ZIMAOS_MCP_TOKEN`: set a long random string. Clients must send it as a bearer token.
+   - `ZIMAOS_ALLOW_WRITE`: leave empty for read-only tools, or set to `1` to enable the write tools.
+4. Start the app. Port `8080` serves MCP at `/mcp`. The app has no web interface: its open button shows `/healthz`, which returns `ok`.
+
+Expected result: `http://zimanode.home:8080/healthz` returns `ok`.
+
+## Connect Claude Code over HTTP
+
+    claude mcp add --transport http zimaos http://zimanode.home:8080/mcp --header "Authorization: Bearer <token>"
+
+Use the value of `ZIMAOS_MCP_TOKEN` as `<token>`. Run `claude mcp list` to check the connection.
+
+## Security notes
+
+- Use on a LAN or VPN only. Never expose port `8080` to the internet.
+- Set `ZIMAOS_MCP_TOKEN`. Without it, `/mcp` accepts any client.
+- Write tools are off unless `ZIMAOS_ALLOW_WRITE=1`. Keep them off if you only need to read.
+- The compose safety check stays on unless `ZIMAOS_ALLOW_PRIVILEGED=1`.
+- This repository holds no credentials. Set them only as environment variables on the app or the client.
+
+## Release flow
+
+1. Pick a version, for example `0.1.1`, and tag it: `git tag v0.1.1`.
+2. Build and push the multi-arch image: `make image-push IMAGE=ghcr.io/<owner>/zimaos-mcp VERSION=0.1.1`.
+3. In `store/Apps/zimaos-mcp/docker-compose.yml`, set the image tag and `x-casaos.version` to the same version.
+4. Rebuild the store: `BASE_URL=<BASE_URL> ./scripts/build_dist.sh`. The `Build store` GitHub workflow does the same on a push to `main` that changes `store/**`.
+5. Publish the new `dist/` folder at `<BASE_URL>`.
+
+Expected result: ZimaOS shows the new version in the store.
+
 ## HTTP transport (optional)
 
 By default the server speaks MCP over stdio. Set `ZIMAOS_MCP_LISTEN` (e.g. `:8080`) to serve streamable HTTP at `/mcp` instead:
