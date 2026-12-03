@@ -4,5 +4,5 @@
   "name": { "en_US": "ZimaOS MCP Store" },
   "description": { "en_US": "Community store providing the zimaos-mcp server, which lets Claude Code manage a ZimaOS box over MCP." },
   "maintainer": "zimaos-mcp",
-  "url": ""
+  "url": "https://github.com/andre0xFF/zimaos-mcp"
 }

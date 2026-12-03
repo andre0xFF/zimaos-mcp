@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build the ZimaOS v2 store (store/ -> dist/) using IceWhaleTech's build script.
-# Usage: BASE_URL=https://<owner>.github.io/<repo> ./scripts/build_dist.sh
+# Usage: BASE_URL=https://andre0xff.github.io/<repo> ./scripts/build_dist.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

@@ -2,8 +2,7 @@ name: zimaos-mcp
 services:
   zimaos-mcp:
     # Pinned tag; keep in sync with x-casaos.version (see README release flow).
-    # `owner` is a placeholder until the registry owner is decided (OUTS-174).
-    image: ghcr.io/owner/zimaos-mcp:0.1.0
+    image: ghcr.io/andre0xff/zimaos-mcp:0.1.0
     container_name: zimaos-mcp
     restart: unless-stopped
     ports:
@@ -17,7 +16,7 @@ services:
       ZIMAOS_ALLOW_WRITE: ""
 
 x-casaos:
-  id: com.owner.zimaos-mcp
+  id: com.andre0xff.zimaos-mcp
   # No web UI: the app button opens /healthz, which returns a plain "ok".
   main: zimaos-mcp
   index: /healthz
