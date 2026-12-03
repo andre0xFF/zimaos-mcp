@@ -1,0 +1,58 @@
+name: API watch
+
+# Weekly upstream drift check (OUTS-198). No secrets, no ZimaOS box. The live check is
+# the `make contract` autopilot, which runs on a host that can reach the box.
+on:
+  schedule:
+    - cron: "0 8 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  upstream:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Latest ZimaOS release vs recorded baseline
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          latest="$(gh release view -R IceWhaleTech/ZimaOS --json tagName -q .tagName)"
+          latest="${latest#v}"
+          recorded="$(tr -d '[:space:]' < internal/tools/testdata/contract/upstream-release.txt)"
+          recorded="${recorded#v}"
+          echo "latest=$latest recorded=$recorded"
+          if [ -z "$latest" ] || [ "$latest" != "$recorded" ]; then
+            echo "::error::new ZimaOS release $latest (recorded $recorded): run \`make contract\`, then update internal/tools/testdata/contract/upstream-release.txt"
+            exit 1
+          fi
+
+      - name: IceWhale OpenAPI specs still unpublished
+        run: |
+          base=https://raw.githubusercontent.com/IceWhaleTech/IceWhale-OpenAPI/main
+          found=0
+          for p in \
+            casaos-installer/installer/openapi.yaml \
+            casaos-message-bus/message_bus/openapi.yaml \
+            icewhale-files/openapi.yaml \
+            zimaos-app-management/app_management/openapi.yaml \
+            zimaos-app-management/app_management/openapi_v1.yaml \
+            zimaos-local-storage/local_storage/openapi.yaml \
+            zimaos-local-storage/local_storage/openapi_v1.yaml \
+            zimaos-mod-management/mod_management/openapi.yaml \
+            zimaos-user-service/users/openapi.yaml \
+            zimaos-user-service/users/openapi_v1.yaml \
+            zimaos-virt-management/virt_management/openapi.yaml \
+            zimaos/zimaos/openapi.yaml \
+            zimaos/zimaos/openapi_v1.yaml; do
+            code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$base/$p" || echo 000)"
+            echo "$code $p"
+            if [ "$code" = 200 ]; then
+              echo "::error::upstream spec is available again: $base/$p (run \`make contract\` and consider oasdiff)"
+              found=1
+            fi
+          done
+          exit $found

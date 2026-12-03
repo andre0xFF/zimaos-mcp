@@ -21,6 +21,15 @@ Compares the live ZimaOS box with `internal/tools/testdata/contract/` (GET only,
 ZimaOS changed on purpose, run `make contract-update`, review `git diff internal/tools/testdata` and update the README
 "Compatibility" line.
 
+### Scheduled runs (OUTS-198)
+
+The `API watch` GitHub workflow (weekly, or run it via `workflow_dispatch`) compares the latest `IceWhaleTech/ZimaOS`
+release with `internal/tools/testdata/contract/upstream-release.txt` and probes the IceWhale spec URLs. A weekly
+Multica autopilot runs `make contract` on the daemon host and files one unassigned `backlog` drift issue only on
+drift. It needs `~/.config/zimaos-mcp/contract.env` (mode 600, keys `ZIMAOS_URL`, `ZIMAOS_USERNAME`,
+`ZIMAOS_PASSWORD`); if missing, the run stops naming that path. Fix loop: `make contract-update`, review the diff,
+adapt the parser plus a regression test, bump Compatibility and `upstream-release.txt`, merge and push.
+
 ## Covered by `go test` (`cmd/zimaos-mcp/docs_test.go`)
 
 - Every `ZIMAOS_*` variable the code reads is in the README, and the README names no variable the code ignores.

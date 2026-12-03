@@ -25,7 +25,7 @@ jobs:
           BASE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
         run: ./scripts/build_dist.sh
       - name: Verify env labels survived the build
-        run: grep -rq "container: ZIMAOS_URL" dist
+        run: 'grep -rq "container: ZIMAOS_URL" dist'
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
