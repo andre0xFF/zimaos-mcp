@@ -1,12 +1,16 @@
-package main
+package tools
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/url"
-	"sort"
+	"slices"
 	"strings"
+
+	"github.com/andre0xFF/zimaos-mcp/internal/zimaos"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -37,12 +41,7 @@ func localized(v any) string {
 		if s, ok := t["en_us"].(string); ok {
 			return s
 		}
-		keys := make([]string, 0, len(t))
-		for k := range t {
-			keys = append(keys, k)
-		}
-		sort.Strings(keys)
-		for _, k := range keys {
+		for _, k := range slices.Sorted(maps.Keys(t)) {
 			if s, ok := t[k].(string); ok {
 				return s
 			}
@@ -62,12 +61,7 @@ func scalar(v any) string {
 }
 
 func topKeys(m map[string]any) string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return strings.Join(keys, ", ")
+	return strings.Join(slices.Sorted(maps.Keys(m)), ", ")
 }
 
 // storeID extracts a store app id from a plain string or an object carrying
@@ -116,7 +110,7 @@ func storeEntries(v any) (map[string]map[string]any, error) {
 func storeApps(raw []byte, query string) (*mcp.CallToolResult, any, error) {
 	var env map[string]any
 	if err := json.Unmarshal(raw, &env); err != nil {
-		return fail(err)
+		return fail(badJSON(raw, err))
 	}
 	d, ok := env["data"].(map[string]any)
 	if !ok {
@@ -143,7 +137,7 @@ func storeApps(raw []byte, query string) (*mcp.CallToolResult, any, error) {
 			apps = append(apps, a)
 		}
 	}
-	sort.Slice(apps, func(i, j int) bool { return apps[i].StoreAppID < apps[j].StoreAppID })
+	slices.SortFunc(apps, func(a, b storeApp) int { return cmp.Compare(a.StoreAppID, b.StoreAppID) })
 	more := 0
 	if len(apps) > storeListCap {
 		more = len(apps) - storeListCap
@@ -157,7 +151,7 @@ func storeApps(raw []byte, query string) (*mcp.CallToolResult, any, error) {
 	return text(string(b)), nil, nil
 }
 
-func addStore(s *mcp.Server, c *client) {
+func addStore(s *mcp.Server, c *zimaos.Client) {
 	mcp.AddTool(s, &mcp.Tool{Name: "zimaos_store_apps",
 		Description: "Browse/search the ZimaOS app store. Returns store_app_id, title, category, tagline, port and installed flag (max 100). Use the store_app_id with zimaos_app_install_store.",
 		Annotations: readOnly},
@@ -166,7 +160,7 @@ func addStore(s *mcp.Server, c *client) {
 			if a.Category != "" {
 				path += "?category=" + url.QueryEscape(a.Category)
 			}
-			raw, err := c.get(ctx, path)
+			raw, err := c.Get(ctx, path)
 			if err != nil {
 				return fail(err)
 			}
