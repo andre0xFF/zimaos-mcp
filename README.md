@@ -65,7 +65,7 @@ Auth: logs in at `POST /v1/users/login` on first use, keeps the token in memory,
 
 ## Install
 
-    make build                    # needs Go 1.27.4+ (see go.mod); or: go build -o zimaos-mcp .
+    make build                    # needs Go 1.27.4+ (see go.mod); or: go build -o zimaos-mcp ./cmd/zimaos-mcp
     ./zimaos-mcp -version         # prints the build version and exits (no env vars needed)
 
 `make test` runs `go vet` and `go test -race`. `make cover` prints coverage.
@@ -215,3 +215,13 @@ Lists the tools and calls each one, printing only byte counts and error flags.
     go test ./... -race
 
 Tests use `net/http/httptest` mocks. You do not need a ZimaOS instance or credentials.
+
+Layout:
+
+| Path | Contents |
+| --- | --- |
+| `cmd/zimaos-mcp` | `main`: flags, env config, transport selection |
+| `internal/zimaos` | authenticated ZimaOS API client (lazy login, 401 re-login) |
+| `internal/tools` | MCP tool definitions and registration (`tools.NewServer`) |
+| `internal/compose` | compose safety policy for `zimaos_app_install_compose` |
+| `internal/httpserver` | streamable HTTP transport, bearer auth, `/healthz` |

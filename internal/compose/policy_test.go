@@ -1,12 +1,8 @@
-package main
+package compose
 
 import (
-	"context"
-	"net/http"
 	"strings"
-	"sync/atomic"
 	"testing"
-	"time"
 )
 
 func svc(body string) string {
@@ -38,7 +34,7 @@ func TestCheckComposeRejects(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			v := checkCompose([]byte(svc(c.body)))
+			v := Check([]byte(svc(c.body)))
 			if len(v) != 1 || !strings.HasPrefix(v[0], `service "web": `) || !strings.Contains(v[0], c.want) {
 				t.Fatalf("got %v, want one violation containing %q", v, c.want)
 			}
@@ -89,13 +85,13 @@ func TestCheckComposeRejectsHardening(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			v := checkCompose([]byte(svc(c.body)))
+			v := Check([]byte(svc(c.body)))
 			if len(v) != 1 || !strings.HasPrefix(v[0], `service "web": `) || !strings.Contains(v[0], c.want) {
 				t.Fatalf("got %v, want one violation containing %q", v, c.want)
 			}
 		})
 	}
-	v := checkCompose([]byte(svc("") + "volumes:\n  n:\n    driver_opts: {type: none, o: bind, device: /etc/ssh}\n"))
+	v := Check([]byte(svc("") + "volumes:\n  n:\n    driver_opts: {type: none, o: bind, device: /etc/ssh}\n"))
 	if len(v) != 1 || v[0] != `volume "n": bind mount of /etc/ssh (protected path /etc)` {
 		t.Fatalf("named volume: %v", v)
 	}
@@ -106,7 +102,7 @@ func TestCheckComposeAllowsHardening(t *testing.T) {
 		"    volumes:\n      - /etc/localtime:/etc/localtime:ro\n      - /etc/timezone:/etc/timezone:ro\n" +
 		"      - /usr/share/zoneinfo:/usr/share/zoneinfo:ro\n      - /DATA/AppData/x:/a\n      - /media/disk:/m\n" +
 		"      - /mnt/x:/n\n      - /etcetera:/e\n      - /variable:/v\n      - ./data:/d\n      - ./a/../b:/b\n      - named:/c\n")
-	if v := checkCompose([]byte(ok)); len(v) != 0 {
+	if v := Check([]byte(ok)); len(v) != 0 {
 		t.Fatalf("clean compose rejected: %v", v)
 	}
 }
@@ -115,88 +111,74 @@ func TestCheckComposeAllows(t *testing.T) {
 	ok := svc("    network_mode: host\n    privileged: false\n    pid: bridge\n    cap_add: []\n" +
 		"    volumes:\n      - /DATA/app:/data\n      - /etc/localtime:/etc/localtime:ro\n      - named:/n\n      - ./rel:/r\n" +
 		"      - type: bind\n        source: /DATA/x\n        target: /x\n      - type: volume\n        source: /\n        target: /y\n")
-	if v := checkCompose([]byte(ok)); len(v) != 0 {
+	if v := Check([]byte(ok)); len(v) != 0 {
 		t.Fatalf("clean compose rejected: %v", v)
 	}
-	if v := checkCompose([]byte(": not yaml: [")); v != nil {
+	if v := Check([]byte(": not yaml: [")); v != nil {
 		t.Fatalf("unparseable: %v", v)
 	}
 }
 
 func TestCheckComposeListsAll(t *testing.T) {
 	y := "name: app\nservices:\n  b:\n    image: x\n    pid: host\n  a:\n    image: x\n    privileged: true\n    volumes: ['/:/h']\n"
-	v := checkCompose([]byte(y))
+	v := Check([]byte(y))
 	want := []string{`service "a": privileged: true`, `service "a": bind mount of / (contains protected path /etc)`, `service "b": pid: host`}
 	if strings.Join(v, "|") != strings.Join(want, "|") {
 		t.Fatalf("got %v", v)
 	}
 }
 
-const privCompose = "name: priv\nservices:\n  a:\n    image: x\n    privileged: true\n    volumes: ['/var/run/docker.sock:/s']\n"
-
-func postCounter(posts *int32) http.Handler {
-	return authed(func(rw http.ResponseWriter, r *http.Request) {
-		switch {
-		case r.Method == "POST":
-			atomic.AddInt32(posts, 1)
-			rw.Write([]byte(`{}`))
-		case r.URL.Path == appgridPath && atomic.LoadInt32(posts) == 0:
-			rw.Write([]byte(`{"data":[]}`))
-		case r.URL.Path == appgridPath:
-			rw.Write([]byte(`{"data":[{"name":"priv","status":"running"}]}`))
-		}
-	})
-}
-
-func TestInstallComposeRejectedNeverPosts(t *testing.T) {
-	var posts int32
-	w, closeFn := newWriter(postCounter(&posts), time.Second)
-	defer closeFn()
-	res, _, _ := w.installCompose(context.Background(), []byte(privCompose), nil)
-	msg := resultText(t, res)
-	if !res.IsError || posts != 0 {
-		t.Fatalf("isError=%v posts=%d", res.IsError, posts)
+// OUTS-186: attempts to slip a forbidden setting past Check.
+func TestCheckComposeBypassAttempts(t *testing.T) {
+	cases := []struct{ name, yaml, want string }{
+		{"privileged yes", svc("    privileged: 'yes'\n"), "privileged: true"},
+		{"privileged on", svc("    privileged: \"on\"\n"), "privileged: true"},
+		{"privileged quoted True", svc("    privileged: \"True\"\n"), "privileged: true"},
+		{"privileged interpolated default", svc("    privileged: ${PRIV:-true}\n"), "privileged: true"},
+		{"privileged nested default", svc("    privileged: \"${P:-${Q:-true}}\"\n"), "privileged: true"},
+		{"bind nested default", svc("    volumes:\n      - \"${A:-${B-/var/run/docker.sock}}:/s\"\n"), "docker.sock"},
+		{"pid interpolated default", svc("    pid: ${P-host}\n"), "pid: host"},
+		{"ipc interpolated default", svc("    ipc: \"${I:-host}\"\n"), "ipc: host"},
+		{"netmode interpolated", svc("    network_mode: container:${C:-abc}\n"), "network_mode: container:abc"},
+		{"bind interpolated root", svc("    volumes:\n      - ${ROOT:-/}:/host\n"), "bind mount of /"},
+		{"bind interpolated sock", svc("    volumes:\n      - type: bind\n        source: ${S:-/var/run/docker.sock}\n        target: /s\n"), "docker.sock"},
+		{"anchor merge key", "name: app\nx-base: &base\n  privileged: true\nservices:\n  web:\n    <<: *base\n    image: x\n", "privileged: true"},
+		{"anchor alias list", "name: app\nx-caps: &caps [SYS_ADMIN]\nservices:\n  web:\n    image: x\n    cap_add: *caps\n", "cap_add"},
+		{"long devices", svc("    devices:\n      - source: /dev/sda\n        target: /dev/sda\n"), "devices"},
+		{"named volume bind root", "name: app\nservices:\n  web:\n    image: x\n    volumes: [hostroot:/h]\nvolumes:\n  hostroot:\n    driver_opts:\n      type: none\n      o: bind\n      device: /\n", `volume "hostroot": bind mount of /`},
+		{"named volume rbind sock", "name: app\nservices:\n  web:\n    image: x\nvolumes:\n  s:\n    driver: local\n    driver_opts: {type: none, o: 'ro,rbind', device: /var/run/docker.sock}\n", "docker.sock"},
+		{"service not a mapping", "name: app\nservices:\n  web: [privileged]\n", "must be a mapping"},
+		{"services not a mapping", "name: app\nservices: [web]\n", "services: must be a mapping"},
 	}
-	for _, s := range []string{`service "a": privileged: true`, "docker.sock", "set ZIMAOS_ALLOW_PRIVILEGED=1 to bypass"} {
-		if !strings.Contains(msg, s) {
-			t.Errorf("missing %q in %q", s, msg)
-		}
-	}
-	if !strings.HasSuffix(msg, "set ZIMAOS_ALLOW_PRIVILEGED=1 to bypass") {
-		t.Errorf("message must end with bypass hint: %q", msg)
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			v := Check([]byte(c.yaml))
+			if len(v) != 1 || !strings.Contains(v[0], c.want) {
+				t.Fatalf("got %v, want one violation containing %q", v, c.want)
+			}
+		})
 	}
 }
 
-func TestInstallComposeOverrideAllows(t *testing.T) {
-	var posts int32
-	w, closeFn := newWriter(postCounter(&posts), time.Second)
-	defer closeFn()
-	w.allowPrivileged = true
-	res, _, _ := w.installCompose(context.Background(), []byte(privCompose), nil)
-	if res.IsError || posts != 1 {
-		t.Fatalf("isError=%v posts=%d %s", res.IsError, posts, resultText(t, res))
+func TestCheckComposeInterpolationAllows(t *testing.T) {
+	ok := svc("    privileged: ${PRIV:-false}\n    environment:\n      PASS: $$notavar\n      X: ${UNSET:?required}\n"+
+		"    volumes:\n      - ${DATA:-/DATA/app}:/data\n") +
+		"volumes:\n  named:\n    driver_opts: {type: none, o: bind, device: /DATA/named}\n  plain:\n"
+	if v := Check([]byte(ok)); len(v) != 0 {
+		t.Fatalf("clean compose rejected: %v", v)
+	}
+	for _, y := range []string{"name: app\n", "name: app\nservices:\n"} {
+		if v := Check([]byte(y)); len(v) != 0 {
+			t.Errorf("%q rejected: %v", y, v)
+		}
 	}
 }
 
-func TestInstallStoreExemptFromPolicy(t *testing.T) {
-	var posts int32
-	h := authed(func(rw http.ResponseWriter, r *http.Request) {
-		switch {
-		case r.URL.Path == "/v2/app_management/apps/s1/compose":
-			rw.Write([]byte(privCompose))
-		case r.Method == "POST":
-			atomic.AddInt32(&posts, 1)
-			rw.Write([]byte(`{}`))
-		case posts == 0:
-			rw.Write([]byte(`{"data":[]}`))
-		default:
-			rw.Write([]byte(`{"data":[{"name":"priv","status":"running"}]}`))
-		}
-	})
-	w, closeFn := newWriter(h, time.Second)
-	defer closeFn()
-	res, _, _ := w.installStore(context.Background(), "s1", nil)
-	if res.IsError || atomic.LoadInt32(&posts) != 1 {
-		t.Fatalf("isError=%v posts=%d %s", res.IsError, posts, resultText(t, res))
+func TestCheckComposeMultiService(t *testing.T) {
+	y := "name: app\nservices:\n  db:\n    image: x\n    volumes: ['/root:/r']\n  ok:\n    image: x\n  web:\n    image: x\n    ipc: host\n    devices: ['/dev/x:/dev/x']\n"
+	v := Check([]byte(y))
+	want := []string{`service "db": bind mount of /root (protected path /root)`, `service "web": ipc: host`, `service "web": devices is not allowed`}
+	if strings.Join(v, "|") != strings.Join(want, "|") {
+		t.Fatalf("got %v", v)
 	}
 }

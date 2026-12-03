@@ -1,4 +1,4 @@
-package main
+package tools
 
 import (
 	"context"
@@ -6,11 +6,14 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net/http"
 	"net/url"
-	"os"
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/andre0xFF/zimaos-mcp/internal/compose"
+	"github.com/andre0xFF/zimaos-mcp/internal/zimaos"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"gopkg.in/yaml.v3"
@@ -29,7 +32,7 @@ func validName(n string) error {
 
 // writer holds what the write tools need; pollEvery is overridable for tests.
 type writer struct {
-	c         *client
+	c         *zimaos.Client
 	timeout   time.Duration
 	pollEvery time.Duration
 	// allowPrivileged disables checkCompose for zimaos_app_install_compose.
@@ -40,8 +43,8 @@ type writer struct {
 // call install directly and are exempt.
 func (w *writer) installCompose(ctx context.Context, composeYAML []byte, progress func(string)) (*mcp.CallToolResult, any, error) {
 	if !w.allowPrivileged {
-		if v := checkCompose(composeYAML); len(v) > 0 {
-			return fail(fmt.Errorf("compose rejected by safety policy: %s; %s", strings.Join(v, "; "), bypassHint))
+		if v := compose.Check(composeYAML); len(v) > 0 {
+			return fail(fmt.Errorf("compose rejected by safety policy: %s; %s", strings.Join(v, "; "), compose.BypassHint))
 		}
 	}
 	return w.install(ctx, composeYAML, progress)
@@ -49,7 +52,7 @@ func (w *writer) installCompose(ctx context.Context, composeYAML []byte, progres
 
 // appStatus returns the appgrid status of the named app ("" if absent).
 func (w *writer) appStatus(ctx context.Context, name string) (string, error) {
-	raw, err := w.c.get(ctx, appgridPath)
+	raw, err := w.c.Get(ctx, appgridPath)
 	if err != nil {
 		return "", err
 	}
@@ -147,7 +150,7 @@ func (w *writer) install(ctx context.Context, composeYAML []byte, progress func(
 	} else if cur != "" {
 		return fail(fmt.Errorf("app %q already installed (status %s); remove it first", doc.Name, cur))
 	}
-	if _, err := w.c.do(ctx, "POST", "/v2/app_management/compose", composeYAML, "application/yaml", ""); err != nil {
+	if _, err := w.c.Do(ctx, http.MethodPost, "/v2/app_management/compose", composeYAML, "application/yaml", ""); err != nil {
 		return fail(err)
 	}
 	seen, last := false, ""
@@ -242,7 +245,7 @@ func (w *writer) installStore(ctx context.Context, id string, progress func(stri
 	if id == "" {
 		return fail(errors.New("store_app_id is required"))
 	}
-	raw, err := w.c.do(ctx, "GET", "/v2/app_management/apps/"+url.PathEscape(id)+"/compose", nil, "", "application/yaml")
+	raw, err := w.c.Do(ctx, http.MethodGet, "/v2/app_management/apps/"+url.PathEscape(id)+"/compose", nil, "", "application/yaml")
 	if err != nil {
 		return fail(err)
 	}
@@ -262,7 +265,7 @@ func (w *writer) remove(ctx context.Context, name string, deleteData bool, progr
 		return fail(err)
 	}
 	p := fmt.Sprintf("/v2/app_management/compose/%s?delete_config_folder=%t", name, deleteData)
-	if _, err := w.c.do(ctx, "DELETE", p, nil, "", ""); err != nil {
+	if _, err := w.c.Do(ctx, http.MethodDelete, p, nil, "", ""); err != nil {
 		return fail(err)
 	}
 	st, res, err := w.poll(ctx, name, progress, doneWhen(func(s string) bool { return s == "" }))
@@ -298,7 +301,7 @@ func (w *writer) control(ctx context.Context, name, action string, progress func
 		return fail(fmt.Errorf("app %q is not installed", name))
 	}
 	body, _ := json.Marshal(action)
-	if _, err := w.c.do(ctx, "PUT", "/v2/app_management/compose/"+name+"/status", body, "application/json", ""); err != nil {
+	if _, err := w.c.Do(ctx, http.MethodPut, "/v2/app_management/compose/"+name+"/status", body, "application/json", ""); err != nil {
 		return fail(err)
 	}
 	st, res, err := w.poll(ctx, name, progress, doneWhen(done))
@@ -345,28 +348,30 @@ func progressFn(ctx context.Context, req *mcp.CallToolRequest) func(string) {
 	}
 }
 
-// writeTimeout parses ZIMAOS_WRITE_TIMEOUT (a Go duration); invalid or non-positive values fall back to the default.
-func writeTimeout(raw string) time.Duration {
-	const def = 120 * time.Second
+// DefaultWriteTimeout is how long write tools wait for an app to settle.
+const DefaultWriteTimeout = 120 * time.Second
+
+// ParseWriteTimeout parses ZIMAOS_WRITE_TIMEOUT (a Go duration); invalid or
+// non-positive values fall back to DefaultWriteTimeout with a warning.
+func ParseWriteTimeout(raw string) time.Duration {
 	if raw == "" {
-		return def
+		return DefaultWriteTimeout
 	}
 	d, err := time.ParseDuration(raw)
 	if err != nil || d <= 0 {
-		log.Printf("warning: invalid ZIMAOS_WRITE_TIMEOUT %q; using %s", raw, def)
-		return def
+		log.Printf("warning: invalid ZIMAOS_WRITE_TIMEOUT %q; using %s", raw, DefaultWriteTimeout)
+		return DefaultWriteTimeout
 	}
 	return d
 }
 
-// addWrites registers the opt-in write tools; call only when ZIMAOS_ALLOW_WRITE=1.
-func addWrites(s *mcp.Server, c *client, timeout time.Duration) {
-	addWritesPoll(s, c, timeout, 2*time.Second)
+// addWrites registers the opt-in write tools; call only when writes are enabled.
+func addWrites(s *mcp.Server, c *zimaos.Client, timeout time.Duration, allowPrivileged bool) {
+	registerWrites(s, &writer{c: c, timeout: timeout, pollEvery: 2 * time.Second, allowPrivileged: allowPrivileged})
 }
 
-func addWritesPoll(s *mcp.Server, c *client, timeout, every time.Duration) {
-	w := &writer{c: c, timeout: timeout, pollEvery: every, allowPrivileged: os.Getenv("ZIMAOS_ALLOW_PRIVILEGED") == "1"}
-	f := boolPtr(false)
+func registerWrites(s *mcp.Server, w *writer) {
+	f := new(false)
 	mcp.AddTool(s, &mcp.Tool{Name: "zimaos_app_install_compose",
 		Description: "Install an app from compose YAML, then wait until it is running. Fails if the name already exists. Rejects privileged containers, host pid/ipc/uts/cgroup/userns_mode, cap_add, devices, volumes_from, any security_opt except no-new-privileges, and bind mounts of protected host trees (/etc, /root, /boot, /proc, /sys, /dev, /run, /var/run, /var/lib/docker, /var/lib/containerd, /usr, /bin, /sbin, /lib, /lib64), their parents (/, /var), ~ and ../ paths; time-zone files are allowed. Returns an error if ZimaOS reports a failed status or the app disappears. On timeout the install is still in progress: check zimaos_apps, do not resubmit.",
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: f}},
@@ -381,7 +386,7 @@ func addWritesPoll(s *mcp.Server, c *client, timeout, every time.Duration) {
 		})
 	mcp.AddTool(s, &mcp.Tool{Name: "zimaos_app_remove",
 		Description: "Remove an installed app, optionally deleting its data folder, and wait until it is gone. On timeout the removal is still in progress: check zimaos_apps, do not resubmit.",
-		Annotations: &mcp.ToolAnnotations{DestructiveHint: boolPtr(true), IdempotentHint: true}},
+		Annotations: &mcp.ToolAnnotations{DestructiveHint: new(true), IdempotentHint: true}},
 		func(ctx context.Context, req *mcp.CallToolRequest, a removeArgs) (*mcp.CallToolResult, any, error) {
 			return w.remove(ctx, a.Name, a.DeleteData, progressFn(ctx, req))
 		})
@@ -393,4 +398,4 @@ func addWritesPoll(s *mcp.Server, c *client, timeout, every time.Duration) {
 		})
 }
 
-func boolPtr(b bool) *bool { return &b }
+//go:fix inline
