@@ -1,0 +1,54 @@
+package tools
+
+import (
+	"net/url"
+
+	"github.com/andre0xFF/zimaos-mcp/internal/zimaos"
+)
+
+// Every upstream ZimaOS path the server talks to lives here, so that the live
+// contract check (contract_test.go) and the call sites cannot drift apart.
+const (
+	pathLogin       = zimaos.PathLogin
+	pathHardware    = "/v1/sys/hardware"
+	pathUtilization = "/v1/sys/utilization"
+	pathDisk        = "/v2/local_storage/disk"
+	pathStorage     = "/v2/local_storage/storage"
+	pathRaid        = "/v2/local_storage/raid"
+	pathAppgrid     = "/v2/app_management/web/appgrid"
+	pathStoreApps   = "/v2/app_management/apps"
+	pathCompose     = "/v2/app_management/compose"
+)
+
+var versionCandidates = []string{"/v2/zimaos/zimaos/version", "/v1/sys/version", "/v1/sys/version/current", "/v2/zimaos/info"}
+
+func pathStoreCompose(id string) string { return pathStoreApps + "/" + url.PathEscape(id) + "/compose" }
+func pathComposeApp(name string) string { return pathCompose + "/" + name }
+func pathComposeStatus(name string) string {
+	return pathComposeApp(name) + "/status"
+}
+
+// contractStoreApp is the store app whose compose is recorded by the live contract
+// check. Jellyfin is an official, long-lived app in the box's store, so a removal
+// would be a real API/store change rather than catalogue churn.
+const contractStoreApp = "jellyfin"
+
+// contractRead is one GET covered by the live contract check (make contract).
+// Required lists dotted paths that must resolve in the response ("[]" = every array
+// element), taken from what our parsers read. An empty Path is the version probe.
+type contractRead struct {
+	Key, Path, Accept string
+	Required          []string
+}
+
+var contractReads = []contractRead{
+	{Key: "hardware", Path: pathHardware, Required: []string{"data"}},
+	{Key: "utilization", Path: pathUtilization, Required: []string{"data"}},
+	{Key: "disk", Path: pathDisk, Required: []string{"data"}},
+	{Key: "storage", Path: pathStorage, Required: []string{"data"}},
+	{Key: "raid", Path: pathRaid, Required: []string{"data"}},
+	{Key: "appgrid", Path: pathAppgrid, Required: []string{"data[].name", "data[].status"}},
+	{Key: "store_apps", Path: pathStoreApps, Required: []string{"data.list[].store_app_id"}},
+	{Key: "store_compose", Path: pathStoreCompose(contractStoreApp), Accept: "application/yaml", Required: []string{"services"}},
+	{Key: "version"},
+}
