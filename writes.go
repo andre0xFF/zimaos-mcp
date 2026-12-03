@@ -70,27 +70,63 @@ func (w *writer) appStatus(ctx context.Context, name string) (string, error) {
 	return "", nil
 }
 
-// poll waits until done(status) holds or the timeout passes; returns the last status seen.
-// progress, if non-nil, is called with a message after every poll.
-func (w *writer) poll(ctx context.Context, name string, progress func(string), done func(status string) bool) (string, bool, error) {
+// pollResult is what a classifier makes of one status reading.
+type pollResult int
+
+const (
+	pollWait pollResult = iota
+	pollDone
+	pollFailed
+)
+
+// failConfirm is how many pollFailed readings in a row poll needs before it gives up,
+// so one bad reading during a container restart does not fail an install.
+const failConfirm = 3
+
+// installFailedStatuses are appgrid statuses that mean an install failed (Docker
+// container states). Unknown statuses keep waiting, so a missing entry only costs speed.
+var installFailedStatuses = map[string]bool{"error": true, "failed": true, "dead": true, "exited": true}
+
+// doneWhen adapts a done predicate to a classifier that never fails.
+func doneWhen(done func(string) bool) func(string) pollResult {
+	return func(s string) pollResult {
+		if done(s) {
+			return pollDone
+		}
+		return pollWait
+	}
+}
+
+// poll reads the app status until classify returns pollDone (at once), pollFailed
+// (failConfirm times in a row) or the timeout passes (pollWait). It returns the last
+// status seen. progress, if non-nil, is called with a message after every poll.
+func (w *writer) poll(ctx context.Context, name string, progress func(string), classify func(status string) pollResult) (string, pollResult, error) {
 	deadline := time.Now().Add(w.timeout)
+	fails := 0
 	for {
 		st, err := w.appStatus(ctx, name)
 		if err != nil {
-			return st, false, err
+			return st, pollWait, err
 		}
 		if progress != nil {
 			progress(fmt.Sprintf("app %q status: %q", name, st))
 		}
-		if done(st) {
-			return st, true, nil
+		switch classify(st) {
+		case pollDone:
+			return st, pollDone, nil
+		case pollFailed:
+			if fails++; fails >= failConfirm {
+				return st, pollFailed, nil
+			}
+		default:
+			fails = 0
 		}
 		if time.Now().After(deadline) {
-			return st, false, nil
+			return st, pollWait, nil
 		}
 		select {
 		case <-ctx.Done():
-			return st, false, ctx.Err()
+			return st, pollWait, ctx.Err()
 		case <-time.After(w.pollEvery):
 		}
 	}
@@ -114,11 +150,33 @@ func (w *writer) install(ctx context.Context, composeYAML []byte, progress func(
 	if _, err := w.c.do(ctx, "POST", "/v2/app_management/compose", composeYAML, "application/yaml", ""); err != nil {
 		return fail(err)
 	}
-	st, ok, err := w.poll(ctx, doc.Name, progress, func(s string) bool { return s == "running" })
+	seen, last := false, ""
+	st, res, err := w.poll(ctx, doc.Name, progress, func(s string) pollResult {
+		switch {
+		case s == "running":
+			return pollDone
+		case s == "" && seen:
+			return pollFailed // listed, then gone: ZimaOS rolled it back
+		case s == "":
+			return pollWait
+		}
+		seen, last = true, s
+		if installFailedStatuses[s] {
+			return pollFailed
+		}
+		return pollWait
+	})
 	if err != nil {
 		return fail(err)
 	}
-	if !ok {
+	switch {
+	case res == pollFailed && st == "":
+		return fail(fmt.Errorf("install of %q failed: app was listed (last status %q) then disappeared from appgrid; ZimaOS likely rolled it back", doc.Name, last))
+	case res == pollFailed:
+		return fail(fmt.Errorf("install of %q failed: status %q on %d consecutive checks; inspect with zimaos_apps and remove with zimaos_app_remove before retrying", doc.Name, st, failConfirm))
+	case res == pollWait && !seen:
+		return text(fmt.Sprintf("install of %q not yet listed in appgrid after %s; check zimaos_apps — do not resubmit", doc.Name, w.timeout)), nil, nil
+	case res == pollWait:
 		return text(fmt.Sprintf("install of %q still in progress after %s (last status %q); check zimaos_apps — do not resubmit", doc.Name, w.timeout, st)), nil, nil
 	}
 	return text(fmt.Sprintf("app %q status: %s", doc.Name, st)), nil, nil
@@ -207,7 +265,8 @@ func (w *writer) remove(ctx context.Context, name string, deleteData bool, progr
 	if _, err := w.c.do(ctx, "DELETE", p, nil, "", ""); err != nil {
 		return fail(err)
 	}
-	st, ok, err := w.poll(ctx, name, progress, func(s string) bool { return s == "" })
+	st, res, err := w.poll(ctx, name, progress, doneWhen(func(s string) bool { return s == "" }))
+	ok := res == pollDone
 	if err != nil {
 		return fail(err)
 	}
@@ -242,7 +301,8 @@ func (w *writer) control(ctx context.Context, name, action string, progress func
 	if _, err := w.c.do(ctx, "PUT", "/v2/app_management/compose/"+name+"/status", body, "application/json", ""); err != nil {
 		return fail(err)
 	}
-	st, ok, err := w.poll(ctx, name, progress, done)
+	st, res, err := w.poll(ctx, name, progress, doneWhen(done))
+	ok := res == pollDone
 	if err != nil {
 		return fail(err)
 	}
@@ -308,13 +368,13 @@ func addWritesPoll(s *mcp.Server, c *client, timeout, every time.Duration) {
 	w := &writer{c: c, timeout: timeout, pollEvery: every, allowPrivileged: os.Getenv("ZIMAOS_ALLOW_PRIVILEGED") == "1"}
 	f := boolPtr(false)
 	mcp.AddTool(s, &mcp.Tool{Name: "zimaos_app_install_compose",
-		Description: "Install an app from compose YAML, then wait until it is running. Fails if the name already exists. Rejects privileged containers, host pid/ipc, cap_add, devices, volumes_from and sensitive bind mounts (/, /etc, /root, /boot, docker.sock). On timeout the install is still in progress: check zimaos_apps, do not resubmit.",
+		Description: "Install an app from compose YAML, then wait until it is running. Fails if the name already exists. Rejects privileged containers, host pid/ipc/uts/cgroup/userns_mode, cap_add, devices, volumes_from, any security_opt except no-new-privileges, and bind mounts of protected host trees (/etc, /root, /boot, /proc, /sys, /dev, /run, /var/run, /var/lib/docker, /var/lib/containerd, /usr, /bin, /sbin, /lib, /lib64), their parents (/, /var), ~ and ../ paths; time-zone files are allowed. Returns an error if ZimaOS reports a failed status or the app disappears. On timeout the install is still in progress: check zimaos_apps, do not resubmit.",
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: f}},
 		func(ctx context.Context, req *mcp.CallToolRequest, a installComposeArgs) (*mcp.CallToolResult, any, error) {
 			return w.installCompose(ctx, []byte(a.YAML), progressFn(ctx, req))
 		})
 	mcp.AddTool(s, &mcp.Tool{Name: "zimaos_app_install_store",
-		Description: "Install an app from the ZimaOS app store by store_app_id, then wait until it is running. Fails if the name already exists. On timeout the install is still in progress: check zimaos_apps, do not resubmit.",
+		Description: "Install an app from the ZimaOS app store by store_app_id, then wait until it is running. Fails if the name already exists. Returns an error if ZimaOS reports a failed status or the app disappears. On timeout the install is still in progress: check zimaos_apps, do not resubmit.",
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: f}},
 		func(ctx context.Context, req *mcp.CallToolRequest, a installStoreArgs) (*mcp.CallToolResult, any, error) {
 			return w.installStore(ctx, a.StoreAppID, progressFn(ctx, req))
