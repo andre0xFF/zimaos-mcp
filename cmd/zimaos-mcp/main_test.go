@@ -205,7 +205,7 @@ func startHTTPTestProcess(t *testing.T, binary string, values map[string]string)
 	}
 
 	process := &httpTestProcess{addr: addr}
-	process.cmd = exec.Command("/bin/sh", "-c", "trap 'kill -TERM \"$child\"; wait \"$child\"; exit' TERM; \"$1\" & child=$!; wait \"$child\"", "sh", binary)
+	process.cmd = exec.Command(binary)
 	process.cmd.Env = env
 	process.cmd.Stdout = &process.output
 	process.cmd.Stderr = &process.output
