@@ -1,0 +1,95 @@
+// Command zimaos-mcp is an MCP server (stdio, or streamable HTTP via
+// ZIMAOS_MCP_LISTEN) for the ZimaOS HTTP API. Read-only by default; write
+// tools are opt-in. Config via env: ZIMAOS_URL, ZIMAOS_USERNAME, ZIMAOS_PASSWORD.
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"log"
+	"os"
+	"os/signal"
+	"strings"
+	"syscall"
+
+	"github.com/andre0xFF/zimaos-mcp/internal/httpserver"
+	"github.com/andre0xFF/zimaos-mcp/internal/tools"
+	"github.com/andre0xFF/zimaos-mcp/internal/zimaos"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+// version is set at build time with -ldflags "-X main.version=...".
+var version = "dev"
+
+// handleFlags parses command-line flags; it reports true when the process
+// should exit without starting the server (e.g. -version).
+func handleFlags(args []string, out io.Writer) (bool, error) {
+	fs := flag.NewFlagSet("zimaos-mcp", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	showVersion := fs.Bool("version", false, "print the version and exit")
+	if err := fs.Parse(args); err != nil {
+		return true, err
+	}
+	if *showVersion {
+		fmt.Fprintln(out, version)
+		return true, nil
+	}
+	return false, nil
+}
+
+func main() {
+	log.SetOutput(os.Stderr)
+	if err := run(os.Args[1:]); err != nil {
+		log.Fatal(err)
+	}
+}
+
+// run reads the configuration from flags and the environment and serves MCP
+// over stdio, or over HTTP when ZIMAOS_MCP_LISTEN is set, until the context
+// is cancelled by SIGTERM/SIGINT.
+func run(args []string) error {
+	if exit, err := handleFlags(args, os.Stdout); err != nil || exit {
+		return err
+	}
+	base := os.Getenv("ZIMAOS_URL")
+	user, pass := os.Getenv("ZIMAOS_USERNAME"), os.Getenv("ZIMAOS_PASSWORD")
+	listen := os.Getenv("ZIMAOS_MCP_LISTEN")
+	missing := missingConfig(base, user, pass)
+	if len(missing) > 0 && listen == "" {
+		return errors.New("ZIMAOS_URL, ZIMAOS_USERNAME and ZIMAOS_PASSWORD must be set")
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
+	defer stop()
+	if len(missing) > 0 {
+		// HTTP mode: stay up so the app platform (e.g. ZimaOS) sees the
+		// container running and lets the user edit its settings.
+		log.Printf("not configured: missing %s; serving /healthz only until set", strings.Join(missing, ", "))
+		return httpserver.ServeUnconfigured(ctx, listen, missing)
+	}
+	s := tools.NewServer(zimaos.New(base, user, pass, nil), tools.Options{
+		Version:         version,
+		AllowRawGet:     os.Getenv("ZIMAOS_ALLOW_RAW_GET") == "1",
+		AllowWrite:      os.Getenv("ZIMAOS_ALLOW_WRITE") == "1",
+		WriteTimeout:    tools.ParseWriteTimeout(os.Getenv("ZIMAOS_WRITE_TIMEOUT")),
+		AllowPrivileged: os.Getenv("ZIMAOS_ALLOW_PRIVILEGED") == "1",
+	})
+	if listen == "" {
+		return s.Run(ctx, &mcp.StdioTransport{})
+	}
+	return httpserver.Serve(ctx, listen, s, os.Getenv("ZIMAOS_MCP_TOKEN"))
+}
+
+// missingConfig returns the names (never values) of required env vars that are empty.
+func missingConfig(base, user, pass string) []string {
+	var m []string
+	for _, kv := range [][2]string{{"ZIMAOS_URL", base}, {"ZIMAOS_USERNAME", user}, {"ZIMAOS_PASSWORD", pass}} {
+		if kv[1] == "" {
+			m = append(m, kv[0])
+		}
+	}
+	return m
+}
