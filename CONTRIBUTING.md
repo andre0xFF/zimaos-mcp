@@ -16,7 +16,7 @@ make build   # build ./zimaos-mcp
 make test    # go vet + go test -race ./...
 ```
 
-Go version is pinned in `go.mod`. Add or update tests with your change. `docs_test.go` checks that the README
+Go version is pinned in `go.mod`. Add or update tests with your change. `cmd/zimaos-mcp/docs_test.go` checks that the README
 matches the registered tools, so update the README when you add or change a tool.
 
 ## Pull requests
