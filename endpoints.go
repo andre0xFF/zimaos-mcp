@@ -23,3 +23,28 @@ func pathComposeApp(name string) string { return pathCompose + "/" + name }
 func pathComposeStatus(name string) string {
 	return pathComposeApp(name) + "/status"
 }
+
+// contractStoreApp is the store app whose compose is recorded by the live contract
+// check. Jellyfin is an official, long-lived app in the box's store, so a removal
+// would be a real API/store change rather than catalogue churn.
+const contractStoreApp = "jellyfin"
+
+// contractRead is one GET covered by the live contract check (make contract).
+// Required lists dotted paths that must resolve in the response ("[]" = every array
+// element), taken from what our parsers read. An empty Path is the version probe.
+type contractRead struct {
+	Key, Path, Accept string
+	Required          []string
+}
+
+var contractReads = []contractRead{
+	{Key: "hardware", Path: pathHardware, Required: []string{"data"}},
+	{Key: "utilization", Path: pathUtilization, Required: []string{"data"}},
+	{Key: "disk", Path: pathDisk, Required: []string{"data"}},
+	{Key: "storage", Path: pathStorage, Required: []string{"data"}},
+	{Key: "raid", Path: pathRaid, Required: []string{"data"}},
+	{Key: "appgrid", Path: pathAppgrid, Required: []string{"data[].name", "data[].status"}},
+	{Key: "store_apps", Path: pathStoreApps, Required: []string{"data.list[].store_app_id"}},
+	{Key: "store_compose", Path: pathStoreCompose(contractStoreApp), Accept: "application/yaml", Required: []string{"services"}},
+	{Key: "version"},
+}
