@@ -1,4 +1,5 @@
-package main
+// Package zimaos is an authenticated HTTP client for the ZimaOS API.
+package zimaos
 
 import (
 	"bytes"
@@ -7,29 +8,32 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"sort"
 	"strings"
 	"sync"
+	"time"
 )
 
-// statusError is returned for a non-2xx, non-401 response. body is ZimaOS's own
+// StatusError is returned for a non-2xx, non-401 response. Body is ZimaOS's own
 // error text (at most errBodyMax bytes), never request data.
-type statusError struct {
-	method string
-	path   string
-	code   int
-	body   string
+type StatusError struct {
+	Method string
+	Path   string
+	Code   int
+	Body   string
 }
 
-func (e *statusError) Error() string {
-	if e.body == "" {
-		return fmt.Sprintf("%s %s: HTTP %d", e.method, e.path, e.code)
+func (e *StatusError) Error() string {
+	if e.Body == "" {
+		return fmt.Sprintf("%s %s: HTTP %d", e.Method, e.Path, e.Code)
 	}
-	return fmt.Sprintf("%s %s: HTTP %d: %s", e.method, e.path, e.code, e.body)
+	return fmt.Sprintf("%s %s: HTTP %d: %s", e.Method, e.Path, e.Code, e.Body)
 }
 
 const (
-	errBodyMax  = 512
-	respBodyMax = 8 << 20
+	errBodyMax = 512
+	// MaxResponseBytes caps how much of a response body is read.
+	MaxResponseBytes = 8 << 20
 )
 
 // errorText extracts the upstream BaseResponse "message", else the trimmed raw text.
@@ -43,17 +47,29 @@ func errorText(raw []byte) string {
 	return strings.TrimSpace(string(raw))
 }
 
-type client struct {
+// Client talks to one ZimaOS host. It logs in lazily, reuses the token, and
+// re-logs in once when a request is rejected with 401. It is safe for
+// concurrent use.
+type Client struct {
 	base, user, pass string
 	http             *http.Client
 	mu               sync.Mutex
 	token            string
 }
 
+// New returns a Client for base (e.g. "http://zimaos.local"; a trailing
+// slash is ignored). A nil hc uses a client with a 15 s timeout.
+func New(base, user, pass string, hc *http.Client) *Client {
+	if hc == nil {
+		hc = &http.Client{Timeout: 15 * time.Second}
+	}
+	return &Client{base: strings.TrimRight(base, "/"), user: user, pass: pass, http: hc}
+}
+
 // login must be called with c.mu held; it is the only writer of c.token.
-func (c *client) login(ctx context.Context) error {
+func (c *Client) login(ctx context.Context) error {
 	body, _ := json.Marshal(map[string]string{"username": c.user, "password": c.pass})
-	req, err := http.NewRequestWithContext(ctx, "POST", c.base+"/v1/users/login", bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.base+"/v1/users/login", bytes.NewReader(body))
 	if err != nil {
 		return err
 	}
@@ -63,11 +79,11 @@ func (c *client) login(ctx context.Context) error {
 		return err
 	}
 	defer resp.Body.Close()
-	raw, err := io.ReadAll(io.LimitReader(resp.Body, respBodyMax))
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, MaxResponseBytes))
 	if err != nil {
 		return fmt.Errorf("login: %w", err)
 	}
-	if resp.StatusCode != 200 {
+	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("login failed: HTTP %d", resp.StatusCode)
 	}
 	var r struct {
@@ -83,9 +99,9 @@ func (c *client) login(ctx context.Context) error {
 			return fmt.Errorf("login: no access token in response (body is not a JSON object)")
 		}
 		if d, ok := top["data"].(map[string]any); ok {
-			return fmt.Errorf("login: no access token in response; keys under data [%s]", topKeys(d))
+			return fmt.Errorf("login: no access token in response; keys under data [%s]", sortedKeys(d))
 		}
-		return fmt.Errorf("login: no access token in response; top-level keys [%s]", topKeys(top))
+		return fmt.Errorf("login: no access token in response; top-level keys [%s]", sortedKeys(top))
 	}
 	c.token = r.Data.Token.Access
 	return nil
@@ -94,7 +110,7 @@ func (c *client) login(ctx context.Context) error {
 // tokenFor returns a usable token. If failed is non-empty it is a token the server
 // just rejected: re-login only if nobody else already replaced it, so concurrent
 // 401s cause exactly one login. The lock is held only here, never for the request.
-func (c *client) tokenFor(ctx context.Context, failed string) (string, error) {
+func (c *Client) tokenFor(ctx context.Context, failed string) (string, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.token == "" || c.token == failed {
@@ -106,19 +122,19 @@ func (c *client) tokenFor(ctx context.Context, failed string) (string, error) {
 	return c.token, nil
 }
 
-// get performs an authenticated GET.
-func (c *client) get(ctx context.Context, path string) ([]byte, error) {
-	return c.do(ctx, "GET", path, nil, "", "")
+// Get performs an authenticated GET and returns the response body.
+func (c *Client) Get(ctx context.Context, path string) ([]byte, error) {
+	return c.Do(ctx, http.MethodGet, path, nil, "", "")
 }
 
-// do performs an authenticated request; logs in lazily and re-logs in once on 401.
+// Do performs an authenticated request; logs in lazily and re-logs in once on 401.
 // accept is sent as the Accept header when non-empty.
-func (c *client) do(ctx context.Context, method, path string, body []byte, contentType, accept string) ([]byte, error) {
+func (c *Client) Do(ctx context.Context, method, path string, body []byte, contentType, accept string) ([]byte, error) {
 	tok, err := c.tokenFor(ctx, "")
 	if err != nil {
 		return nil, err
 	}
-	for attempt := 0; attempt < 2; attempt++ {
+	for attempt := range 2 {
 		req, err := http.NewRequestWithContext(ctx, method, c.base+path, bytes.NewReader(body))
 		if err != nil {
 			return nil, err
@@ -137,7 +153,7 @@ func (c *client) do(ctx context.Context, method, path string, body []byte, conte
 		status := resp.StatusCode
 		var raw []byte
 		if status >= 200 && status <= 299 {
-			raw, err = io.ReadAll(io.LimitReader(resp.Body, respBodyMax))
+			raw, err = io.ReadAll(io.LimitReader(resp.Body, MaxResponseBytes))
 		} else {
 			raw, err = io.ReadAll(io.LimitReader(resp.Body, errBodyMax))
 		}
@@ -145,7 +161,7 @@ func (c *client) do(ctx context.Context, method, path string, body []byte, conte
 		if err != nil {
 			return nil, fmt.Errorf("%s %s: reading response: %w", method, path, err)
 		}
-		if status == 401 {
+		if status == http.StatusUnauthorized {
 			if attempt == 0 {
 				if tok, err = c.tokenFor(ctx, tok); err != nil {
 					return nil, err
@@ -154,9 +170,19 @@ func (c *client) do(ctx context.Context, method, path string, body []byte, conte
 			continue
 		}
 		if status < 200 || status > 299 {
-			return nil, &statusError{method: method, path: path, code: status, body: errorText(raw)}
+			return nil, &StatusError{Method: method, Path: path, Code: status, Body: errorText(raw)}
 		}
 		return raw, nil
 	}
 	return nil, fmt.Errorf("%s %s: unauthorized after re-login", method, path)
+}
+
+// sortedKeys lists map keys (never values) for shape-drift error messages.
+func sortedKeys(m map[string]any) string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return strings.Join(keys, ", ")
 }
