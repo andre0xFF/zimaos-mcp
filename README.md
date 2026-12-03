@@ -7,10 +7,19 @@ Proof of concept: LAN/VPN use only, never expose the API publicly.
 
 ## Tools
 
-`zimaos_app_install_compose` rejects composes whose services use `privileged: true`, `pid: host`, `ipc: host`,
-any `cap_add`, `devices` or `volumes_from`, `network_mode: container:…`/`service:…` (`host` is fine), or a bind mount of
-`/`, `/etc`, `/root`, `/boot` or `/var/run/docker.sock` (the server normalises paths first). The error lists every violation
-and the server posts nothing. Set `ZIMAOS_ALLOW_PRIVILEGED=1` to bypass the check. Store installs are exempt.
+`zimaos_app_install_compose` rejects composes whose services use `privileged: true`, `pid`/`ipc`/`uts`/`cgroup`/`userns_mode: host`,
+any `cap_add`, `devices` or `volumes_from`, any `security_opt` other than `no-new-privileges`,
+`network_mode: container:…`/`service:…` (`host` is fine), or a bind mount (short or long syntax, or a named volume
+with `o: bind`) of a protected host tree: `/etc`, `/root`, `/boot`, `/proc`, `/sys`, `/dev`, `/run`, `/var/run`,
+`/var/lib/docker`, `/var/lib/containerd`, `/usr`, `/bin`, `/sbin`, `/lib`, `/lib64`, anything under them, or a parent
+that contains one (`/`, `/var`). Sources starting with `~` or climbing out of the project directory (`../`) are
+rejected too. Time-zone files (`/etc/localtime`, `/etc/timezone`, `/usr/share/zoneinfo`) are allowed. The server
+expands compose variables and normalises paths first. The error lists every violation and the server posts nothing.
+Set `ZIMAOS_ALLOW_PRIVILEGED=1` to bypass the check. Store installs are exempt. Known limit: the server cannot see
+host symlinks, so a bind of a symlink under `/DATA` that points into a protected tree is not caught.
+
+Both install tools return an error when the app shows a failed status (`error`, `failed`, `dead`, `exited`) on 3 checks
+in a row, or is listed and then disappears from appgrid; other statuses keep waiting until `ZIMAOS_WRITE_TIMEOUT`.
 
 | Tool | Endpoint |
 |---|---|

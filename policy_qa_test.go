@@ -79,29 +79,61 @@ func TestInstallComposeMalformedNoPost(t *testing.T) {
 	}
 }
 
-// After the POST, an app that reports an error status or vanishes from appgrid is
-// never reported as running; the caller is told it is still in progress.
-func TestInstallErrorOrVanishedNotSuccess(t *testing.T) {
-	for _, after := range []string{`[{"name":"my-app","status":"error"}]`, `[]`} {
-		var posted int32
-		w, closeFn := newWriter(authed(func(rw http.ResponseWriter, r *http.Request) {
-			if r.Method == "POST" {
-				atomic.StoreInt32(&posted, 1)
-				rw.Write([]byte(`{}`))
-				return
-			}
-			if atomic.LoadInt32(&posted) == 0 {
-				rw.Write([]byte(`{"data":[]}`))
-				return
-			}
-			rw.Write([]byte(`{"data":` + after + `}`))
-		}), 20*time.Millisecond)
-		res, _, _ := w.install(context.Background(), []byte("name: my-app\n"), nil)
-		closeFn()
-		msg := resultText(t, res)
-		if strings.Contains(msg, "status: running") || !strings.Contains(msg, "still in progress") {
-			t.Errorf("after=%s: %q", after, msg)
+
+// installSeq serves an empty appgrid until the POST, then each status in seq in turn
+// (the last one repeats); "-" means the app is not listed.
+func installSeq(t *testing.T, timeout time.Duration, seq ...string) (string, bool, time.Duration) {
+	t.Helper()
+	var posted, i int32
+	w, closeFn := newWriter(authed(func(rw http.ResponseWriter, r *http.Request) {
+		if r.Method == "POST" {
+			atomic.StoreInt32(&posted, 1)
+			rw.Write([]byte(`{}`))
+			return
 		}
+		if atomic.LoadInt32(&posted) == 0 {
+			rw.Write([]byte(`{"data":[]}`))
+			return
+		}
+		n := int(atomic.AddInt32(&i, 1)) - 1
+		st := seq[min(n, len(seq)-1)]
+		if st == "-" {
+			rw.Write([]byte(`{"data":[]}`))
+			return
+		}
+		rw.Write([]byte(`{"data":[{"name":"my-app","status":"` + st + `"}]}`))
+	}), timeout)
+	defer closeFn()
+	start := time.Now()
+	res, _, _ := w.install(context.Background(), []byte("name: my-app\n"), nil)
+	return resultText(t, res), res.IsError, time.Since(start)
+}
+
+// OUTS-189: a failed or rolled-back install fails fast instead of timing out.
+func TestInstallPollFailFast(t *testing.T) {
+	msg, isErr, d := installSeq(t, 10*time.Second, "error")
+	if !isErr || d > time.Second || strings.Contains(msg, "still in progress") || !strings.Contains(msg, `status "error" on 3 consecutive checks`) {
+		t.Errorf("error status: isErr=%v d=%s %q", isErr, d, msg)
+	}
+	msg, isErr, d = installSeq(t, 10*time.Second, "installing", "-")
+	if !isErr || d > time.Second || !strings.Contains(msg, "disappeared") || !strings.Contains(msg, `last status "installing"`) {
+		t.Errorf("vanished: isErr=%v d=%s %q", isErr, d, msg)
+	}
+	msg, isErr, _ = installSeq(t, 10*time.Second, "exited", "exited", "running")
+	if isErr || !strings.Contains(msg, "status: running") {
+		t.Errorf("transient exited: isErr=%v %q", isErr, msg)
+	}
+	msg, isErr, _ = installSeq(t, 10*time.Second, "error", "running")
+	if isErr || !strings.Contains(msg, "status: running") {
+		t.Errorf("error once: isErr=%v %q", isErr, msg)
+	}
+	msg, isErr, _ = installSeq(t, 30*time.Millisecond, "pulling")
+	if isErr || !strings.Contains(msg, "still in progress") || !strings.Contains(msg, `"pulling"`) {
+		t.Errorf("unknown status: isErr=%v %q", isErr, msg)
+	}
+	msg, isErr, _ = installSeq(t, 30*time.Millisecond, "-")
+	if isErr || !strings.Contains(msg, "not yet listed") {
+		t.Errorf("never listed: isErr=%v %q", isErr, msg)
 	}
 }
 
