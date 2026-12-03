@@ -2,21 +2,46 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"sync"
 )
 
-// statusError is returned by get for a non-200, non-401 response.
+// statusError is returned for a non-2xx, non-401 response. body is ZimaOS's own
+// error text (at most errBodyMax bytes), never request data.
 type statusError struct {
 	method string
 	path   string
 	code   int
+	body   string
 }
 
-func (e *statusError) Error() string { return fmt.Sprintf("%s %s: HTTP %d", e.method, e.path, e.code) }
+func (e *statusError) Error() string {
+	if e.body == "" {
+		return fmt.Sprintf("%s %s: HTTP %d", e.method, e.path, e.code)
+	}
+	return fmt.Sprintf("%s %s: HTTP %d: %s", e.method, e.path, e.code, e.body)
+}
+
+const (
+	errBodyMax  = 512
+	respBodyMax = 8 << 20
+)
+
+// errorText extracts the upstream BaseResponse "message", else the trimmed raw text.
+func errorText(raw []byte) string {
+	var r struct {
+		Message string `json:"message"`
+	}
+	if json.Unmarshal(raw, &r) == nil && strings.TrimSpace(r.Message) != "" {
+		return strings.TrimSpace(r.Message)
+	}
+	return strings.TrimSpace(string(raw))
+}
 
 type client struct {
 	base, user, pass string
@@ -25,14 +50,23 @@ type client struct {
 	token            string
 }
 
-func (c *client) login() error {
+// login must be called with c.mu held; it is the only writer of c.token.
+func (c *client) login(ctx context.Context) error {
 	body, _ := json.Marshal(map[string]string{"username": c.user, "password": c.pass})
-	resp, err := c.http.Post(c.base+"/v1/users/login", "application/json", bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, "POST", c.base+"/v1/users/login", bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := c.http.Do(req)
 	if err != nil {
 		return err
 	}
 	defer resp.Body.Close()
-	raw, _ := io.ReadAll(resp.Body)
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, respBodyMax))
+	if err != nil {
+		return fmt.Errorf("login: %w", err)
+	}
 	if resp.StatusCode != 200 {
 		return fmt.Errorf("login failed: HTTP %d", resp.StatusCode)
 	}
@@ -50,39 +84,70 @@ func (c *client) login() error {
 	return nil
 }
 
-// get performs an authenticated GET; logs in lazily and re-logs in once on 401.
-func (c *client) get(path string) ([]byte, error) { return c.do("GET", path, nil, "") }
-
-// do performs an authenticated request; logs in lazily and re-logs in once on 401.
-func (c *client) do(method, path string, body []byte, contentType string) ([]byte, error) {
+// tokenFor returns a usable token. If failed is non-empty it is a token the server
+// just rejected: re-login only if nobody else already replaced it, so concurrent
+// 401s cause exactly one login. The lock is held only here, never for the request.
+func (c *client) tokenFor(ctx context.Context, failed string) (string, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	for attempt := 0; attempt < 2; attempt++ {
-		if c.token == "" {
-			if err := c.login(); err != nil {
-				return nil, err
-			}
+	if c.token == "" || c.token == failed {
+		c.token = ""
+		if err := c.login(ctx); err != nil {
+			return "", err
 		}
-		req, err := http.NewRequest(method, c.base+path, bytes.NewReader(body))
+	}
+	return c.token, nil
+}
+
+// get performs an authenticated GET.
+func (c *client) get(ctx context.Context, path string) ([]byte, error) {
+	return c.do(ctx, "GET", path, nil, "", "")
+}
+
+// do performs an authenticated request; logs in lazily and re-logs in once on 401.
+// accept is sent as the Accept header when non-empty.
+func (c *client) do(ctx context.Context, method, path string, body []byte, contentType, accept string) ([]byte, error) {
+	tok, err := c.tokenFor(ctx, "")
+	if err != nil {
+		return nil, err
+	}
+	for attempt := 0; attempt < 2; attempt++ {
+		req, err := http.NewRequestWithContext(ctx, method, c.base+path, bytes.NewReader(body))
 		if err != nil {
 			return nil, err
 		}
-		req.Header.Set("Authorization", c.token)
+		req.Header.Set("Authorization", tok)
 		if contentType != "" {
 			req.Header.Set("Content-Type", contentType)
+		}
+		if accept != "" {
+			req.Header.Set("Accept", accept)
 		}
 		resp, err := c.http.Do(req)
 		if err != nil {
 			return nil, err
 		}
-		raw, _ := io.ReadAll(resp.Body)
+		status := resp.StatusCode
+		var raw []byte
+		if status >= 200 && status <= 299 {
+			raw, err = io.ReadAll(io.LimitReader(resp.Body, respBodyMax))
+		} else {
+			raw, err = io.ReadAll(io.LimitReader(resp.Body, errBodyMax))
+		}
 		resp.Body.Close()
-		if resp.StatusCode == 401 {
-			c.token = ""
+		if err != nil {
+			return nil, fmt.Errorf("%s %s: reading response: %w", method, path, err)
+		}
+		if status == 401 {
+			if attempt == 0 {
+				if tok, err = c.tokenFor(ctx, tok); err != nil {
+					return nil, err
+				}
+			}
 			continue
 		}
-		if resp.StatusCode < 200 || resp.StatusCode > 299 {
-			return nil, &statusError{method: method, path: path, code: resp.StatusCode}
+		if status < 200 || status > 299 {
+			return nil, &statusError{method: method, path: path, code: status, body: errorText(raw)}
 		}
 		return raw, nil
 	}

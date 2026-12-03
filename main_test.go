@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -39,7 +40,7 @@ func TestLoginSuccessAndTokenReuse(t *testing.T) {
 	}))
 	defer srv.Close()
 	for i := 0; i < 3; i++ {
-		if _, err := c.get("/x"); err != nil {
+		if _, err := c.get(context.Background(), "/x"); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -57,7 +58,7 @@ func TestLoginFailure(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			c, srv := newClient(h)
 			defer srv.Close()
-			_, err := c.get("/x")
+			_, err := c.get(context.Background(), "/x")
 			if err == nil || !strings.Contains(err.Error(), "login") {
 				t.Fatalf("err = %v", err)
 			}
@@ -80,7 +81,7 @@ func TestReloginOnce401(t *testing.T) {
 		w.Write([]byte(`{"data":"ok"}`))
 	}))
 	defer srv.Close()
-	raw, err := c.get("/x")
+	raw, err := c.get(context.Background(), "/x")
 	if err != nil || !strings.Contains(string(raw), "ok") {
 		t.Fatalf("raw=%s err=%v", raw, err)
 	}
@@ -100,7 +101,7 @@ func TestSecond401(t *testing.T) {
 		w.WriteHeader(401)
 	}))
 	defer srv.Close()
-	_, err := c.get("/x")
+	_, err := c.get(context.Background(), "/x")
 	if err == nil || !strings.Contains(err.Error(), "unauthorized after re-login") {
 		t.Fatalf("err = %v", err)
 	}
@@ -118,7 +119,7 @@ func TestNon200(t *testing.T) {
 		w.WriteHeader(500)
 	}))
 	defer srv.Close()
-	_, err := c.get("/x")
+	_, err := c.get(context.Background(), "/x")
 	if err == nil || err.Error() != "GET /x: HTTP 500" {
 		t.Fatalf("err = %v", err)
 	}
@@ -175,7 +176,7 @@ func versionServer(answers map[string]string) http.Handler {
 func TestVersionFirstAnswering(t *testing.T) {
 	c, srv := newClient(versionServer(map[string]string{"/v1/sys/version": `{"data":{"version":"1.5"}}`}))
 	defer srv.Close()
-	r, _, _ := probeVersion(c)
+	r, _, _ := probeVersion(context.Background(), c)
 	if r.IsError || !strings.Contains(resultText(t, r), "1.5") {
 		t.Fatalf("got %s", resultText(t, r))
 	}
@@ -184,7 +185,7 @@ func TestVersionFirstAnswering(t *testing.T) {
 func TestVersionNotExposed(t *testing.T) {
 	c, srv := newClient(versionServer(nil))
 	defer srv.Close()
-	r, _, _ := probeVersion(c)
+	r, _, _ := probeVersion(context.Background(), c)
 	if r.IsError || !strings.Contains(resultText(t, r), "not exposed by this ZimaOS") {
 		t.Fatalf("got %s", resultText(t, r))
 	}
@@ -199,7 +200,7 @@ func TestVersionHardError(t *testing.T) {
 		w.WriteHeader(500)
 	}))
 	defer srv.Close()
-	r, _, _ := probeVersion(c)
+	r, _, _ := probeVersion(context.Background(), c)
 	if !r.IsError {
 		t.Fatal("expected error")
 	}
