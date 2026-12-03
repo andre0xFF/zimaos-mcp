@@ -99,23 +99,31 @@ func namedVolumeBindSource(v any) (string, bool) {
 	return "", false
 }
 
-var varRE = regexp.MustCompile(`\$\$|\$\{([A-Za-z_][A-Za-z0-9_]*)(?:(:?[-?+])([^}]*))?\}|\$([A-Za-z_][A-Za-z0-9_]*)`)
+// varRE matches one innermost variable: its default contains no further ${...}.
+var varRE = regexp.MustCompile(`\$\{([A-Za-z_][A-Za-z0-9_]*)(?:(:?[-?+])([^${}]*))?\}|\$([A-Za-z_][A-Za-z0-9_]*)`)
 
 // interpolate expands compose variables in every string with an empty environment:
 // ${V:-d} and ${V-d} become d, ${V:+x} and plain $V/${V} become "", $$ becomes $.
+// Nested defaults (${A:-${B:-x}}) are resolved innermost first.
 func interpolate(v any) any {
 	switch x := v.(type) {
 	case string:
-		return varRE.ReplaceAllStringFunc(x, func(m string) string {
-			if m == "$$" {
-				return "$"
+		const esc = "\x00"
+		x = strings.ReplaceAll(x, "$$", esc)
+		for {
+			next := varRE.ReplaceAllStringFunc(x, func(m string) string {
+				g := varRE.FindStringSubmatch(m)
+				if g[2] == "-" || g[2] == ":-" {
+					return g[3]
+				}
+				return ""
+			})
+			if next == x {
+				break
 			}
-			g := varRE.FindStringSubmatch(m)
-			if g[2] == "-" || g[2] == ":-" {
-				return g[3]
-			}
-			return ""
-		})
+			x = next
+		}
+		return strings.ReplaceAll(x, esc, "$")
 	case map[string]any:
 		out := make(map[string]any, len(x))
 		for k, e := range x {

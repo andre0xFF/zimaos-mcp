@@ -18,6 +18,8 @@ func TestCheckComposeBypassAttempts(t *testing.T) {
 		{"privileged on", svc("    privileged: \"on\"\n"), "privileged: true"},
 		{"privileged quoted True", svc("    privileged: \"True\"\n"), "privileged: true"},
 		{"privileged interpolated default", svc("    privileged: ${PRIV:-true}\n"), "privileged: true"},
+		{"privileged nested default", svc("    privileged: \"${P:-${Q:-true}}\"\n"), "privileged: true"},
+		{"bind nested default", svc("    volumes:\n      - \"${A:-${B-/var/run/docker.sock}}:/s\"\n"), "docker.sock"},
 		{"pid interpolated default", svc("    pid: ${P-host}\n"), "pid: host"},
 		{"ipc interpolated default", svc("    ipc: \"${I:-host}\"\n"), "ipc: host"},
 		{"netmode interpolated", svc("    network_mode: container:${C:-abc}\n"), "network_mode: container:abc"},
@@ -42,7 +44,7 @@ func TestCheckComposeBypassAttempts(t *testing.T) {
 }
 
 func TestCheckComposeInterpolationAllows(t *testing.T) {
-	ok := svc("    privileged: ${PRIV:-false}\n    environment:\n      PASS: $$notavar\n      X: ${UNSET:?required}\n" +
+	ok := svc("    privileged: ${PRIV:-false}\n    environment:\n      PASS: $$notavar\n      X: ${UNSET:?required}\n"+
 		"    volumes:\n      - ${DATA:-/DATA/app}:/data\n") +
 		"volumes:\n  named:\n    driver_opts: {type: none, o: bind, device: /DATA/named}\n  plain:\n"
 	if v := checkCompose([]byte(ok)); len(v) != 0 {
