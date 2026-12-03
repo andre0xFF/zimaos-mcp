@@ -95,6 +95,9 @@ func main() {
 		keep("name", "title", "status", "app_type", "port", "scheme", "store_app_id"))
 
 	addVersion(s, c)
+	if os.Getenv("ZIMAOS_ALLOW_WRITE") == "1" {
+		addWrites(s, c, 120*time.Second)
+	}
 
 	if err := s.Run(context.Background(), &mcp.StdioTransport{}); err != nil {
 		log.Fatal(err)
