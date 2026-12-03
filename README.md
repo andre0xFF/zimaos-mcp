@@ -19,8 +19,12 @@ Proof of concept: LAN/VPN use only, never expose the API publicly.
 ### Write tools (opt-in)
 
 Not registered at all unless `ZIMAOS_ALLOW_WRITE=1` is set in the server's environment.
-Each submits the async operation, then polls `appgrid` (every 2s, 120s timeout) and reports the final status;
-a timeout is returned as an error with the last status seen.
+Each submits the async operation, then polls `appgrid` (every 2s) and reports the final status.
+The timeout defaults to 120s and is set with `ZIMAOS_WRITE_TIMEOUT` (a Go duration such as `300s` or `5m`;
+invalid or non-positive values log a warning and use the default).
+A timeout is **not** an error: the result says the operation is still in progress with the last status seen,
+and the model should check `zimaos_apps` rather than resubmit. Installs fail up front, with no POST,
+if an app of that name already exists. If the client sends a progress token, each poll emits a progress notification with the current status.
 
 | Tool | Endpoint |
 |---|---|
@@ -43,6 +47,7 @@ Auth: logs in at `POST /v1/users/login` on first use, keeps the token in memory,
       -e ZIMAOS_USERNAME=<user> \
       -e ZIMAOS_PASSWORD=<password> \
       -e ZIMAOS_ALLOW_WRITE=1 \   # optional: enables the write tools
+      -e ZIMAOS_WRITE_TIMEOUT=300s \   # optional: write-tool wait, default 120s
       -- /absolute/path/to/zimaos-mcp
 
 Credentials come only from env vars; nothing is hardcoded.
