@@ -186,6 +186,7 @@ Run `claude mcp list` to check the connection.
 
 ## Release flow
 
+0. If `internal/tools/writes.go` or `internal/zimaos/client.go` changed since the last tag, or the box's ZimaOS version changed, run the live write canary: `make canary CONFIRM=zimaos.local` (see Development).
 1. Pick a version, for example `0.1.1`, and tag it: `git tag v0.1.1`.
 2. Build and push the multi-arch image: `make image-push IMAGE=ghcr.io/andre0xff/zimaos-mcp VERSION=0.1.1`.
 3. In `store/Apps/zimaos-mcp/docker-compose.yml`, set the image tag and `x-casaos.version` to the same version.
@@ -225,6 +226,18 @@ Lists the tools and calls each one, printing only byte counts and error flags.
     go test ./... -race
 
 Tests use `net/http/httptest` mocks. You do not need a ZimaOS instance or credentials.
+
+Live write canary (human-run only, **changes the live box**):
+
+    make canary CONFIRM=zimaos.local                              # install, stop, start, restart, remove
+    make canary CONFIRM=zimaos.local CANARY_FLAGS=-canary.failure # also check the failed-install verdict
+    make canary-cleanup CONFIRM=zimaos.local                      # remove a leftover canary
+
+It drives the real write code against the box in `ZIMAOS_URL` (credentials from the environment or
+`~/.config/zimaos-mcp/contract.env`, override with `CONTRACT_ENV=`). It only touches the throwaway apps
+`zimaos-mcp-canary` and `zimaos-mcp-canary-exits` (`alpine:3.20`, no ports, volumes or env, `restart: "no"`),
+refuses if one already exists, refuses unless `CONFIRM` equals the `ZIMAOS_URL` host, and removes its app on
+failure or Ctrl-C. It never runs in `make test` or CI.
 
 Layout:
 

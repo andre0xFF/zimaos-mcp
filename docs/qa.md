@@ -28,6 +28,7 @@ env labels restored in `dist/`, empty env values, and author/developer in `meta.
 - [ ] Stdio snippet: `claude mcp add zimaos -e ZIMAOS_URL=... -- ./zimaos-mcp` (see `smoke.sh`).
 - [ ] After `scripts/build_dist.sh`, open `dist/apps/*/docker-compose.yml`: service `x-casaos.envs` present.
 - [ ] Live install through the ZimaOS store (run by the coordinator on zimaos.local).
+- [ ] Live write canary before a release that touches `internal/tools/writes.go` or `internal/zimaos/client.go`, or after a ZimaOS version change: `make canary CONFIRM=zimaos.local` (changes the live box; human-run only).
 
 ## Known limitations
 

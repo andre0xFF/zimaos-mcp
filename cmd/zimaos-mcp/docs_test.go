@@ -194,3 +194,36 @@ func TestDockerfileHardening(t *testing.T) {
 		t.Error(".dockerignore must exclude .git")
 	}
 }
+
+// The live write canary (OUTS-200) changes the live box: it must never run from
+// `make test` or CI. `go vet -tags canary` is the one allowed mention.
+func TestCanaryNeverRunsAutomatically(t *testing.T) {
+	mk := readFile(t, "Makefile")
+	recipe := regexp.MustCompile(`(?ms)^test:\n((?:\t[^\n]*\n)*)`).FindStringSubmatch(mk)
+	if recipe == nil {
+		t.Fatal("Makefile has no test target")
+	}
+	check := func(where, s string) {
+		for line := range strings.SplitSeq(s, "\n") {
+			l := strings.TrimSpace(line)
+			if strings.Contains(l, "go vet -tags canary") {
+				continue
+			}
+			if strings.Contains(l, "-tags canary") || strings.Contains(l, "make canary") || strings.Contains(l, "canary.confirm") {
+				t.Errorf("%s runs the live canary: %s", where, l)
+			}
+		}
+	}
+	check("Makefile test target", recipe[1])
+	wfs, err := filepath.Glob(filepath.Join(repoRoot, ".github/workflows/*.y*ml"))
+	if err != nil || len(wfs) == 0 {
+		t.Fatalf("no workflows found: %v", err)
+	}
+	for _, p := range wfs {
+		b, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		check(p, string(b))
+	}
+}
