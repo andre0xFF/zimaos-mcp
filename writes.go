@@ -83,9 +83,11 @@ const (
 // so one bad reading during a container restart does not fail an install.
 const failConfirm = 3
 
-// installFailedStatuses are appgrid statuses that mean an install failed (Docker
-// container states). Unknown statuses keep waiting, so a missing entry only costs speed.
-var installFailedStatuses = map[string]bool{"error": true, "failed": true, "dead": true, "exited": true}
+// installFailedStatuses are appgrid statuses that mean an install failed. Unknown
+// statuses keep waiting, so a missing entry only costs speed. "exited" is left out until
+// a live ZimaOS run shows a healthy install never reports it on consecutive checks
+// (OUTS-189); add it here once confirmed.
+var installFailedStatuses = map[string]bool{"error": true, "failed": true, "dead": true}
 
 // doneWhen adapts a done predicate to a classifier that never fails.
 func doneWhen(done func(string) bool) func(string) pollResult {

@@ -167,6 +167,28 @@ func TestInstallComposeRejectedNeverPosts(t *testing.T) {
 	}
 }
 
+// OUTS-189: each new path and hardening rule stops the install before any POST.
+func TestInstallComposeNewRulesNeverPost(t *testing.T) {
+	for _, body := range []string{
+		"    volumes: ['/etc/shadow:/s:ro']\n",
+		"    volumes: ['/var:/v']\n",
+		"    volumes: ['~/.ssh:/k']\n",
+		"    volumes: ['../../etc:/e']\n",
+		"    security_opt: ['seccomp:unconfined']\n",
+		"    userns_mode: host\n",
+		"    uts: host\n",
+		"    cgroup: host\n",
+	} {
+		var posts int32
+		w, closeFn := newWriter(postCounter(&posts), time.Second)
+		res, _, _ := w.installCompose(context.Background(), []byte(svc(body)), nil)
+		closeFn()
+		if !res.IsError || posts != 0 {
+			t.Errorf("%q: isError=%v posts=%d", body, res.IsError, posts)
+		}
+	}
+}
+
 func TestInstallComposeOverrideAllows(t *testing.T) {
 	var posts int32
 	w, closeFn := newWriter(postCounter(&posts), time.Second)

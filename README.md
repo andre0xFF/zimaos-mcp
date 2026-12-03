@@ -18,7 +18,7 @@ expands compose variables and normalises paths first. The error lists every viol
 Set `ZIMAOS_ALLOW_PRIVILEGED=1` to bypass the check. Store installs are exempt. Known limit: the server cannot see
 host symlinks, so a bind of a symlink under `/DATA` that points into a protected tree is not caught.
 
-Both install tools return an error when the app shows a failed status (`error`, `failed`, `dead`, `exited`) on 3 checks
+Both install tools return an error when the app shows a failed status (`error`, `failed`, `dead`) on 3 checks
 in a row, or is listed and then disappears from appgrid; other statuses keep waiting until `ZIMAOS_WRITE_TIMEOUT`.
 
 | Tool | Endpoint |
