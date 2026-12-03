@@ -1,3 +1,20 @@
+# API watch
+#
+# What it does: Checks each week whether the ZimaOS API can have changed
+# upstream (OUTS-198). The workflow fails when it finds a change, so you
+# get a notice. It has two checks:
+#   1. The latest IceWhaleTech/ZimaOS release must equal the version in
+#      `internal/tools/testdata/contract/upstream-release.txt`. If not,
+#      run `make contract`, then update that file.
+#   2. The IceWhale OpenAPI spec files must still be unpublished
+#      (HTTP status other than 200). If one is published, run
+#      `make contract` and compare it with the recorded API.
+#
+# When it runs: every Monday at 08:00 UTC, or manually from the Actions tab.
+#
+# Needs: no secrets and no access to a ZimaOS device. The live API check
+# is the separate `make contract` autopilot.
+
 name: API watch
 
 # Weekly upstream drift check (OUTS-198). No secrets, no ZimaOS box. The live check is
