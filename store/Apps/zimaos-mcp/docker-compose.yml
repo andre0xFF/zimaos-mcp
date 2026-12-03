@@ -9,11 +9,19 @@ services:
       - "8080:8080"
     environment:
       # All user-fillable; intentionally empty, never commit values.
+      # ZIMAOS_URL       required, e.g. http://zimanode.home or the box's LAN IP
+      # ZIMAOS_USERNAME  required, ZimaOS user to log in as
+      # ZIMAOS_PASSWORD  required, that user's password
+      # ZIMAOS_MCP_TOKEN recommended, long random string (openssl rand -hex 32)
+      # ZIMAOS_ALLOW_WRITE optional, empty = read-only, 1 = enable write tools
       ZIMAOS_URL: ""
       ZIMAOS_USERNAME: ""
       ZIMAOS_PASSWORD: ""
       ZIMAOS_MCP_TOKEN: ""
       ZIMAOS_ALLOW_WRITE: ""
+    # No service-level x-casaos (envs/ports labels): the v2 build script
+    # (split_compose in build_appstore.py) deletes it, so it never reaches
+    # dist/. Field guidance lives in tips.before_install instead.
 
 x-casaos:
   id: com.andre0xff.zimaos-mcp
@@ -41,6 +49,7 @@ x-casaos:
     before_install:
       en_US: |
         Fill in ZIMAOS_URL (e.g. http://zimanode.home), ZIMAOS_USERNAME and ZIMAOS_PASSWORD; all three are required.
+        Until they are set the app still runs, but /healthz reports "not configured" and /mcp answers 503; set them later under the app's Settings.
         Set ZIMAOS_MCP_TOKEN to a long random string: clients must send it as `Authorization: Bearer <token>`.
         Leave ZIMAOS_ALLOW_WRITE empty for read-only tools, or set it to 1 to enable install/remove/control tools.
         This server is for your LAN or VPN only; never expose port 8080 to the internet.

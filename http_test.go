@@ -123,3 +123,41 @@ func TestGracefulShutdown(t *testing.T) {
 		t.Fatal("shutdown timed out")
 	}
 }
+
+func TestUnconfiguredHandler(t *testing.T) {
+	missing := missingConfig("", "u", "")
+	srv := httptest.NewServer(newUnconfiguredHandler(missing))
+	defer srv.Close()
+	want := "not configured: missing ZIMAOS_URL, ZIMAOS_PASSWORD"
+
+	res, err := http.Get(srv.URL + "/healthz")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	if res.StatusCode != http.StatusOK || strings.TrimSpace(string(body)) != want {
+		t.Fatalf("/healthz: %d %q", res.StatusCode, body)
+	}
+	for _, m := range []string{"GET", "POST"} {
+		req, _ := http.NewRequest(m, srv.URL+"/mcp", strings.NewReader(`{}`))
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ := io.ReadAll(res.Body)
+		res.Body.Close()
+		if res.StatusCode != http.StatusServiceUnavailable || strings.TrimSpace(string(body)) != want {
+			t.Fatalf("%s /mcp: %d %q", m, res.StatusCode, body)
+		}
+	}
+}
+
+func TestMissingConfig(t *testing.T) {
+	if m := missingConfig("x", "u", "p"); len(m) != 0 {
+		t.Fatalf("got %v", m)
+	}
+	if m := strings.Join(missingConfig("", "", ""), ","); m != "ZIMAOS_URL,ZIMAOS_USERNAME,ZIMAOS_PASSWORD" {
+		t.Fatalf("got %s", m)
+	}
+}

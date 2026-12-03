@@ -136,22 +136,43 @@ func main() {
 	}
 	base := strings.TrimRight(os.Getenv("ZIMAOS_URL"), "/")
 	user, pass := os.Getenv("ZIMAOS_USERNAME"), os.Getenv("ZIMAOS_PASSWORD")
-	if base == "" || user == "" || pass == "" {
+	listen := os.Getenv("ZIMAOS_MCP_LISTEN")
+	missing := missingConfig(base, user, pass)
+	if len(missing) > 0 && listen == "" {
 		log.Fatal("ZIMAOS_URL, ZIMAOS_USERNAME and ZIMAOS_PASSWORD must be set")
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
+	defer stop()
+	if len(missing) > 0 {
+		// HTTP mode: stay up so the app platform (e.g. ZimaOS) sees the
+		// container running and lets the user edit its settings.
+		log.Printf("not configured: missing %s; serving /healthz only until set", strings.Join(missing, ", "))
+		if err := serveUnconfigured(ctx, listen, missing); err != nil {
+			log.Fatal(err)
+		}
+		return
 	}
 	c := &client{base: base, user: user, pass: pass, http: &http.Client{Timeout: 15 * time.Second}}
 
 	s := buildServer(c)
-	listen := os.Getenv("ZIMAOS_MCP_LISTEN")
 	if listen == "" {
 		if err := s.Run(context.Background(), &mcp.StdioTransport{}); err != nil {
 			log.Fatal(err)
 		}
 		return
 	}
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
-	defer stop()
 	if err := serveHTTP(ctx, listen, s, os.Getenv("ZIMAOS_MCP_TOKEN")); err != nil {
 		log.Fatal(err)
 	}
+}
+
+// missingConfig returns the names (never values) of required env vars that are empty.
+func missingConfig(base, user, pass string) []string {
+	var m []string
+	for _, kv := range [][2]string{{"ZIMAOS_URL", base}, {"ZIMAOS_USERNAME", user}, {"ZIMAOS_PASSWORD", pass}} {
+		if kv[1] == "" {
+			m = append(m, kv[0])
+		}
+	}
+	return m
 }
