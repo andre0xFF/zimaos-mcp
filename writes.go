@@ -53,21 +53,32 @@ func (w *writer) appStatus(ctx context.Context, name string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var env struct {
-		Data []struct {
-			Name   string `json:"name"`
-			Status string `json:"status"`
-		} `json:"data"`
-	}
+	var env map[string]any
 	if err := json.Unmarshal(raw, &env); err != nil {
 		return "", err
 	}
-	for _, a := range env.Data {
-		if a.Name == name {
-			return a.Status, nil
-		}
+	items, ok := env["data"].([]any)
+	if !ok {
+		return "", fmt.Errorf("unexpected appgrid shape: data is missing or not an array; top-level keys [%s]", topKeys(env))
 	}
-	return "", nil
+	// Check every item so a renamed field is never mistaken for "app absent".
+	status := ""
+	for _, it := range items {
+		m, _ := it.(map[string]any)
+		n, ok := m["name"].(string)
+		if !ok {
+			return "", fmt.Errorf("unexpected appgrid shape: item keys [%s]", topKeys(m))
+		}
+		if n != name {
+			continue
+		}
+		st, ok := m["status"].(string)
+		if !ok {
+			return "", fmt.Errorf("unexpected appgrid shape: item keys [%s]", topKeys(m))
+		}
+		status = st
+	}
+	return status, nil
 }
 
 // poll waits until done(status) holds or the timeout passes; returns the last status seen.

@@ -163,3 +163,17 @@ func TestAcceptHeader(t *testing.T) {
 		t.Fatalf("Accept=%q", got)
 	}
 }
+
+func TestLoginMissingTokenListsKeysOnly(t *testing.T) {
+	for name, tc := range map[string]struct{ body, want string }{
+		"under data": {`{"data":{"jwt":"SECRETVALUE","user":{}}}`, "keys under data [jwt, user]"},
+		"no data":    {`{"result":"SECRETVALUE"}`, "top-level keys [result]"},
+	} {
+		c, srv := newClient(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte(tc.body)) }))
+		_, err := c.get(context.Background(), "/x")
+		srv.Close()
+		if err == nil || !strings.Contains(err.Error(), tc.want) || strings.Contains(err.Error(), "SECRETVALUE") {
+			t.Fatalf("%s: err=%v", name, err)
+		}
+	}
+}

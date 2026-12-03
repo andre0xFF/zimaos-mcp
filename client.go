@@ -78,7 +78,14 @@ func (c *client) login(ctx context.Context) error {
 		} `json:"data"`
 	}
 	if err := json.Unmarshal(raw, &r); err != nil || r.Data.Token.Access == "" {
-		return fmt.Errorf("login: no access token in response")
+		var top map[string]any
+		if json.Unmarshal(raw, &top) != nil {
+			return fmt.Errorf("login: no access token in response (body is not a JSON object)")
+		}
+		if d, ok := top["data"].(map[string]any); ok {
+			return fmt.Errorf("login: no access token in response; keys under data [%s]", topKeys(d))
+		}
+		return fmt.Errorf("login: no access token in response; top-level keys [%s]", topKeys(top))
 	}
 	c.token = r.Data.Token.Access
 	return nil

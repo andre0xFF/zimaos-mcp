@@ -451,3 +451,57 @@ func TestControlTimeoutInProgress(t *testing.T) {
 		t.Fatalf("got %v", resultText(t, res))
 	}
 }
+
+func appgridWriter(body string) (*writer, func()) {
+	return newWriter(authed(func(rw http.ResponseWriter, r *http.Request) {
+		if r.Method != "GET" {
+			rw.Write([]byte(`{}`))
+			return
+		}
+		rw.Write([]byte(body))
+	}), 100*time.Millisecond)
+}
+
+func TestAppgridDriftFailsLoudly(t *testing.T) {
+	w, closeFn := appgridWriter(`{"data":[{"name":"my-app","state":"running"}]}`)
+	defer closeFn()
+	for name, fn := range map[string]func() (*mcp.CallToolResult, any, error){
+		"remove": func() (*mcp.CallToolResult, any, error) { return w.remove(context.Background(), "my-app", false, nil) },
+		"control": func() (*mcp.CallToolResult, any, error) {
+			return w.control(context.Background(), "my-app", "stop", nil)
+		},
+	} {
+		res, _, _ := fn()
+		msg := resultText(t, res)
+		if !res.IsError || !strings.Contains(msg, "unexpected appgrid shape") || !strings.Contains(msg, "name, state") {
+			t.Fatalf("%s: %v %q", name, res.IsError, msg)
+		}
+		if strings.Contains(msg, "running") || strings.Contains(msg, "removed") {
+			t.Fatalf("%s leaked value or claimed removal: %q", name, msg)
+		}
+	}
+}
+
+func TestAppStatusShapeErrors(t *testing.T) {
+	for name, body := range map[string]string{
+		"item without name": `{"data":[{"title":"x","status":"running"}]}`,
+		"data missing":      `{"apps":[]}`,
+		"data not array":    `{"data":{"list":[]}}`,
+	} {
+		w, closeFn := appgridWriter(body)
+		_, err := w.appStatus(context.Background(), "my-app")
+		closeFn()
+		if err == nil || !strings.Contains(err.Error(), "unexpected appgrid shape") {
+			t.Fatalf("%s: err=%v", name, err)
+		}
+	}
+}
+
+func TestAppStatusAbsentIsNotError(t *testing.T) {
+	w, closeFn := appgridWriter(`{"data":[{"name":"other","status":"running"}]}`)
+	defer closeFn()
+	st, err := w.appStatus(context.Background(), "my-app")
+	if err != nil || st != "" {
+		t.Fatalf("st=%q err=%v", st, err)
+	}
+}
