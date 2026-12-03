@@ -25,10 +25,10 @@ x-casaos:
   title:
     en_US: ZimaOS MCP
   tagline:
-    en_US: Let Claude Code manage this ZimaOS box over MCP
+    en_US: Let AI agents manage this ZimaOS box over MCP
   description:
     en_US: |
-      MCP server exposing the ZimaOS API (hardware, storage, apps) to Claude Code over streamable HTTP at /mcp.
+      MCP server exposing the ZimaOS API (hardware, storage, apps) to any MCP client over streamable HTTP at /mcp.
       The app has no web interface; the open button only shows a health check.
   category: Developer
   author: zimaos-mcp

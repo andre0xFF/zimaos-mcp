@@ -1,7 +1,8 @@
 # zimaos-mcp
 
-MCP server (stdio, read-only by default) for the ZimaOS HTTP API, written in Go with the official
+MCP server (read-only by default) for the ZimaOS HTTP API, written in Go with the official
 [`modelcontextprotocol/go-sdk`](https://github.com/modelcontextprotocol/go-sdk).
+It works with any MCP client, over stdio or streamable HTTP.
 Proof of concept: LAN/VPN use only, never expose the API publicly.
 
 ## Tools
@@ -38,7 +39,7 @@ Each submits the async operation, then polls `appgrid` (every 2s) and reports th
 The timeout defaults to 120s and is set with `ZIMAOS_WRITE_TIMEOUT` (a Go duration such as `300s` or `5m`;
 invalid or non-positive values log a warning and use the default).
 A timeout is **not** an error: the result says the operation is still in progress with the last status seen,
-and the model should check `zimaos_apps` rather than resubmit. Installs fail up front, with no POST,
+and the client/agent should check `zimaos_apps` rather than resubmit. Installs fail up front, with no POST,
 if an app of that name already exists. If the client sends a progress token, each poll emits a progress notification with the current status.
 
 | Tool | Endpoint |
@@ -59,7 +60,29 @@ Auth: logs in at `POST /v1/users/login` on first use, keeps the token in memory,
 
 `make test` runs `go vet` and `go test -race`; `make cover` prints coverage.
 
-## Register with Claude Code
+## Connect a client over stdio
+
+Any MCP client can launch the binary as a stdio server. Give it the command (the absolute path to `zimaos-mcp`)
+and these env vars: `ZIMAOS_URL`, `ZIMAOS_USERNAME`, `ZIMAOS_PASSWORD`, plus the optional `ZIMAOS_ALLOW_WRITE`,
+`ZIMAOS_WRITE_TIMEOUT` and `ZIMAOS_ALLOW_PRIVILEGED`.
+
+Generic `mcpServers` JSON, accepted by most clients (Cursor, Claude Desktop, Cline and others):
+
+    {
+      "mcpServers": {
+        "zimaos": {
+          "command": "/absolute/path/to/zimaos-mcp",
+          "args": [],
+          "env": {
+            "ZIMAOS_URL": "http://zimanode.home",
+            "ZIMAOS_USERNAME": "<user>",
+            "ZIMAOS_PASSWORD": "<password>"
+          }
+        }
+      }
+    }
+
+Example with Claude Code:
 
     claude mcp add zimaos \
       -e ZIMAOS_URL=http://zimanode.home \
@@ -88,11 +111,28 @@ Prerequisites: a ZimaOS v2 box that can reach the published store and the contai
 
 Expected result: `http://zimanode.home:8080/healthz` returns `ok`.
 
-## Connect Claude Code over HTTP
+## Connect a client over HTTP
+
+Point any client that supports streamable HTTP at `http://zimanode.home:8080/mcp` and send the header
+`Authorization: Bearer <token>`, where `<token>` is the value of `ZIMAOS_MCP_TOKEN`.
+`http://zimanode.home:8080/healthz` returns `ok` without auth.
+
+Generic JSON for clients that take `url` + `headers`:
+
+    {
+      "mcpServers": {
+        "zimaos": {
+          "url": "http://zimanode.home:8080/mcp",
+          "headers": { "Authorization": "Bearer <token>" }
+        }
+      }
+    }
+
+Example with Claude Code:
 
     claude mcp add --transport http zimaos http://zimanode.home:8080/mcp --header "Authorization: Bearer <token>"
 
-Use the value of `ZIMAOS_MCP_TOKEN` as `<token>`. Run `claude mcp list` to check the connection.
+Run `claude mcp list` to check the connection.
 
 ## Security notes
 
@@ -118,6 +158,7 @@ Expected result: ZimaOS shows the new version in the store.
 By default the server speaks MCP over stdio. Set `ZIMAOS_MCP_LISTEN` (e.g. `:8080`) to serve streamable HTTP at `/mcp` instead:
 
     ZIMAOS_MCP_LISTEN=:8080 ZIMAOS_MCP_TOKEN=<token> ./zimaos-mcp
+    # example client registration (Claude Code); any streamable HTTP client works
     claude mcp add --transport http zimaos http://localhost:8080/mcp --header "Authorization: Bearer <token>"
 
 - `ZIMAOS_MCP_TOKEN`: when set, `/mcp` requires `Authorization: Bearer <token>` (401 otherwise). Listening on a non-loopback address without a token logs a warning; keep such a server on a trusted LAN/VPN only.
