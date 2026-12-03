@@ -260,13 +260,13 @@ func addWritesPoll(s *mcp.Server, c *client, timeout, every time.Duration) {
 			return w.install(ctx, []byte(a.YAML), progressFn(ctx, req))
 		})
 	mcp.AddTool(s, &mcp.Tool{Name: "zimaos_app_install_store",
-		Description: "Install an app from the ZimaOS app store by store_app_id, then wait until it is running (or timeout).",
+		Description: "Install an app from the ZimaOS app store by store_app_id, then wait until it is running. Fails if the name already exists. On timeout the install is still in progress: check zimaos_apps, do not resubmit.",
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: f}},
 		func(ctx context.Context, req *mcp.CallToolRequest, a installStoreArgs) (*mcp.CallToolResult, any, error) {
 			return w.installStore(ctx, a.StoreAppID, progressFn(ctx, req))
 		})
 	mcp.AddTool(s, &mcp.Tool{Name: "zimaos_app_remove",
-		Description: "Remove an installed app, optionally deleting its data folder, and wait until it is gone.",
+		Description: "Remove an installed app, optionally deleting its data folder, and wait until it is gone. On timeout the removal is still in progress: check zimaos_apps, do not resubmit.",
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: boolPtr(true)}},
 		func(ctx context.Context, req *mcp.CallToolRequest, a removeArgs) (*mcp.CallToolResult, any, error) {
 			return w.remove(ctx, a.Name, a.DeleteData, progressFn(ctx, req))
