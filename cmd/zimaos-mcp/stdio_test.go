@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -19,6 +20,8 @@ import (
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/andre0xFF/zimaos-mcp/internal/zimaos"
 )
 
 const (
@@ -144,12 +147,7 @@ var readTools = []string{"zimaos_disks", "zimaos_raid", "zimaos_storage", "zimao
 	"zimaos_system_hardware", "zimaos_system_utilization", "zimaos_version", "zimaos_apps"}
 
 func qaContains(l []string, s string) bool {
-	for _, x := range l {
-		if x == s {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(l, s)
 }
 
 func TestStdioToolListDefaultAndFlags(t *testing.T) {
@@ -213,7 +211,7 @@ func TestStdioDisabledToolsRefused(t *testing.T) {
 }
 
 func TestStdioErrorPaths(t *testing.T) {
-	big := strings.Repeat("a", respBodyMax+1024)
+	big := strings.Repeat("a", zimaos.MaxResponseBytes+1024)
 	cases := map[string]struct {
 		h    http.HandlerFunc
 		want string
@@ -296,3 +294,9 @@ func TestMain(m *testing.M) {
 	}
 	os.Exit(code)
 }
+
+// storeFixtureLive mirrors the live ZimaOS shape: data.list is an array of
+// app objects, installed lists ids, and a sort key is present.
+const storeFixtureLive = `{"data":{"installed":["petio"],"sort":["petio","nextcloud"],"list":[
+{"store_app_id":"petio","title":{"en_us":"Petio"},"tagline":{"en_us":"Request manager"},"category":"Media","port_map":"7777"},
+{"id":"nextcloud","title":{"de_de":"Nextcloud DE"},"tagline":{"en_us":"Cloud"},"category":"Cloud","port_map":80}]}}`

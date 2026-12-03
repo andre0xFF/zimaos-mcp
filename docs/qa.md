@@ -12,7 +12,7 @@ run twice (deterministic apart from upstream timestamps in `index.json` and the 
 env labels restored in `dist/`, empty env values, and author/developer in `meta.json`.
 `build_dist.sh` needs network (pip, the upstream build script, registry digests).
 
-## Covered by `go test` (`docs_test.go`)
+## Covered by `go test` (`cmd/zimaos-mcp/docs_test.go`)
 
 - Every `ZIMAOS_*` variable the code reads is in the README, and the README names no variable the code ignores.
 - Every registered tool is in the README, and the README names no tool the code does not register.

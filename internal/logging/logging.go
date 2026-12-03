@@ -1,4 +1,4 @@
-package main
+package logging
 
 import (
 	"context"
@@ -10,11 +10,11 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// setupLogging installs the default slog logger writing to w (always stderr in
+// Setup installs the default slog logger writing to w (always stderr in
 // production: stdout carries the MCP stdio protocol). level is one of
 // debug|info|warn|error (default info); format is "text" (default) or "json".
 // Unknown values fall back to the defaults and are reported as a warning.
-func setupLogging(w io.Writer, level, format string) {
+func Setup(w io.Writer, level, format string) {
 	var lv slog.Level
 	badLevel := false
 	switch strings.ToLower(strings.TrimSpace(level)) {
@@ -48,10 +48,10 @@ func setupLogging(w io.Writer, level, format string) {
 	}
 }
 
-// loggingMiddleware logs every tools/call: tool name, duration and outcome.
+// Middleware logs every tools/call: tool name, duration and outcome.
 // Arguments are deliberately never logged (compose YAML can contain secrets)
 // and neither are results.
-func loggingMiddleware(next mcp.MethodHandler) mcp.MethodHandler {
+func Middleware(next mcp.MethodHandler) mcp.MethodHandler {
 	return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
 		if method != "tools/call" {
 			return next(ctx, method, req)
@@ -77,8 +77,8 @@ func loggingMiddleware(next mcp.MethodHandler) mcp.MethodHandler {
 	}
 }
 
-// logPath strips the query string, which may carry arbitrary caller data.
-func logPath(p string) string {
+// Path strips the query string, which may carry arbitrary caller data.
+func Path(p string) string {
 	p, _, _ = strings.Cut(p, "?")
 	return p
 }

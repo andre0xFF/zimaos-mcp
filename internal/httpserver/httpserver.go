@@ -1,4 +1,5 @@
-package main
+// Package httpserver serves an MCP server over streamable HTTP with a /healthz probe.
+package httpserver
 
 import (
 	"context"
@@ -45,8 +46,8 @@ func newUnconfiguredHandler(missing []string) http.Handler {
 	return mux
 }
 
-// serveUnconfigured serves newUnconfiguredHandler on addr until ctx is cancelled.
-func serveUnconfigured(ctx context.Context, addr string, missing []string) error {
+// ServeUnconfigured serves newUnconfiguredHandler on addr until ctx is cancelled.
+func ServeUnconfigured(ctx context.Context, addr string, missing []string) error {
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {
 		return err
@@ -81,8 +82,8 @@ func isLoopbackAddr(addr string) bool {
 	return ip != nil && ip.IsLoopback()
 }
 
-// serveHTTP listens on addr until ctx is cancelled, then shuts down gracefully.
-func serveHTTP(ctx context.Context, addr string, s *mcp.Server, token string) error {
+// Serve listens on addr until ctx is cancelled, then shuts down gracefully.
+func Serve(ctx context.Context, addr string, s *mcp.Server, token string) error {
 	if token == "" && !isLoopbackAddr(addr) {
 		slog.Warn("listening without ZIMAOS_MCP_TOKEN: anyone who can reach this port can use the server; set ZIMAOS_MCP_TOKEN", "addr", addr)
 	}

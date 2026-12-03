@@ -7,10 +7,19 @@ Proof of concept: LAN/VPN use only, never expose the API publicly.
 
 ## Tools
 
-`zimaos_app_install_compose` rejects composes whose services use `privileged: true`, `pid: host`, `ipc: host`,
-any `cap_add`, `devices` or `volumes_from`, `network_mode: container:…`/`service:…` (`host` is fine), or a bind mount of
-`/`, `/etc`, `/root`, `/boot` or `/var/run/docker.sock` (the server normalises paths first). The error lists every violation
-and the server posts nothing. Set `ZIMAOS_ALLOW_PRIVILEGED=1` to bypass the check. Store installs are exempt.
+`zimaos_app_install_compose` rejects composes whose services use `privileged: true`, `pid`/`ipc`/`uts`/`cgroup`/`userns_mode: host`,
+any `cap_add`, `devices` or `volumes_from`, any `security_opt` other than `no-new-privileges`,
+`network_mode: container:…`/`service:…` (`host` is fine), or a bind mount (short or long syntax, or a named volume
+with `o: bind`) of a protected host tree: `/etc`, `/root`, `/boot`, `/proc`, `/sys`, `/dev`, `/run`, `/var/run`,
+`/var/lib/docker`, `/var/lib/containerd`, `/usr`, `/bin`, `/sbin`, `/lib`, `/lib64`, anything under them, or a parent
+that contains one (`/`, `/var`). Sources starting with `~` or climbing out of the project directory (`../`) are
+rejected too. Time-zone files (`/etc/localtime`, `/etc/timezone`, `/usr/share/zoneinfo`) are allowed. The server
+expands compose variables and normalises paths first. The error lists every violation and the server posts nothing.
+Set `ZIMAOS_ALLOW_PRIVILEGED=1` to bypass the check. Store installs are exempt. Known limit: the server cannot see
+host symlinks, so a bind of a symlink under `/DATA` that points into a protected tree is not caught.
+
+Both install tools return an error when the app shows a failed status (`error`, `failed`, `dead`, `exited`) on 3 checks
+in a row, or is listed and then disappears from appgrid; other statuses keep waiting until `ZIMAOS_WRITE_TIMEOUT`.
 
 | Tool | Endpoint |
 |---|---|
@@ -56,7 +65,7 @@ Auth: logs in at `POST /v1/users/login` on first use, keeps the token in memory,
 
 ## Install
 
-    make build                    # needs Go 1.27.4+ (see go.mod); or: go build -o zimaos-mcp .
+    make build                    # needs Go 1.27.4+ (see go.mod); or: go build -o zimaos-mcp ./cmd/zimaos-mcp
     ./zimaos-mcp -version         # prints the build version and exits (no env vars needed)
 
 `make test` runs `go vet` and `go test -race`. `make cover` prints coverage.
@@ -107,7 +116,7 @@ Credentials come only from env vars. The code contains no credentials.
 ### Logging
 
 Logs go to stderr (stdout is the MCP protocol in stdio mode) through `log/slog`. At `info` you get the startup
-config (version, transport, ZimaOS URL, which opt-in flags are on), logins, one line per tool call (name, duration,
+config (version, transport, which opt-in flags are on), logins, one line per tool call (name, duration,
 outcome), an audit line per write (app name and action only), safety-policy rejections and rejected bearer tokens.
 `debug` adds one line per upstream ZimaOS request (method, path without query, status, duration). Tokens, passwords,
 tool arguments, compose YAML and response bodies are never logged.
@@ -216,3 +225,17 @@ Lists the tools and calls each one, printing only byte counts and error flags.
     go test ./... -race
 
 Tests use `net/http/httptest` mocks. You do not need a ZimaOS instance or credentials.
+
+Layout:
+
+| Path | Contents |
+| --- | --- |
+| `cmd/zimaos-mcp` | `main`: flags, env config, transport selection |
+| `internal/zimaos` | authenticated ZimaOS API client (lazy login, 401 re-login) |
+| `internal/tools` | MCP tool definitions and registration (`tools.NewServer`) |
+| `internal/compose` | compose safety policy for `zimaos_app_install_compose` |
+| `internal/httpserver` | streamable HTTP transport, bearer auth, `/healthz` |
+
+## Contributing and license
+
+See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md) and the [MIT License](LICENSE).
