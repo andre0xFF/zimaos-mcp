@@ -1,4 +1,4 @@
-// zimaos-mcp: read-only MCP server (stdio) for the ZimaOS HTTP API.
+// zimaos-mcp: read-only MCP server (stdio, or streamable HTTP via ZIMAOS_MCP_LISTEN) for the ZimaOS HTTP API.
 // Config via env: ZIMAOS_URL, ZIMAOS_USERNAME, ZIMAOS_PASSWORD.
 package main
 
