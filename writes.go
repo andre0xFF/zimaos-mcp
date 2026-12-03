@@ -282,7 +282,7 @@ func addWritesPoll(s *mcp.Server, c *client, timeout, every time.Duration) {
 		})
 	mcp.AddTool(s, &mcp.Tool{Name: "zimaos_app_remove",
 		Description: "Remove an installed app, optionally deleting its data folder, and wait until it is gone. On timeout the removal is still in progress: check zimaos_apps, do not resubmit.",
-		Annotations: &mcp.ToolAnnotations{DestructiveHint: boolPtr(true)}},
+		Annotations: &mcp.ToolAnnotations{DestructiveHint: boolPtr(true), IdempotentHint: true}},
 		func(ctx context.Context, req *mcp.CallToolRequest, a removeArgs) (*mcp.CallToolResult, any, error) {
 			return w.remove(ctx, a.Name, a.DeleteData, progressFn(ctx, req))
 		})

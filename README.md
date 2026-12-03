@@ -43,7 +43,10 @@ Auth: logs in at `POST /v1/users/login` on first use, keeps the token in memory,
 
 ## Install
 
-    go build -o zimaos-mcp .      # needs Go 1.23+
+    make build                    # needs Go 1.27.4+ (see go.mod); or: go build -o zimaos-mcp .
+    ./zimaos-mcp -version         # prints the build version and exits (no env vars needed)
+
+`make test` runs `go vet` and `go test -race`; `make cover` prints coverage.
 
 ## Register with Claude Code
 
