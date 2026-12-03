@@ -30,10 +30,6 @@ import (
 
 var updateContract = flag.Bool("update", false, "re-record testdata/contract from the live box")
 
-const contractDir = "testdata/contract"
-
-var composeShapeOpts = shapeOpts{maxDepth: 4, collapseKeys: map[string]bool{"services": true, "networks": true}}
-
 type recording struct {
 	key   string
 	raw   []byte
@@ -97,17 +93,6 @@ func loginShape(t *testing.T, c *client) (any, any) {
 		c.mu.Unlock()
 	}
 	return v, shapeOf(v, shapeOpts{})
-}
-
-func dig(v any, path ...string) any {
-	for _, p := range path {
-		m, ok := v.(map[string]any)
-		if !ok {
-			return nil
-		}
-		v = m[p]
-	}
-	return v
 }
 
 func fetchAll(t *testing.T, c *client) []recording {
@@ -185,9 +170,9 @@ func TestContract(t *testing.T) {
 		shapes[r.key] = shapeOf(r.value, optsFor(r.key))
 	}
 
-	version := "not exposed by the API (all version endpoints answered 404)"
+	version := "unknown (not exposed by the API)"
 	if r, ok := byKey["version"]; ok {
-		version = "exposed, see shapes/version.json"
+		version = "unknown (exposed in an unrecognised format, see shapes/version.json)"
 		if s, ok := r.value.(string); ok && regexp.MustCompile(`^[0-9A-Za-z._+-]{1,40}$`).MatchString(s) {
 			version = s
 		}

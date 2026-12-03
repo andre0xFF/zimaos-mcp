@@ -284,3 +284,18 @@ func resolves(v any, parts []string) bool {
 	}
 	return resolves(c, parts[1:])
 }
+
+// dig walks nested objects by key; nil if any step is missing.
+func dig(v any, path ...string) any {
+	for _, p := range path {
+		m, ok := v.(map[string]any)
+		if !ok {
+			return nil
+		}
+		v = m[p]
+	}
+	return v
+}
+
+// composeShapeOpts keeps compose goldens to structure: services and networks are keyed by data.
+var composeShapeOpts = shapeOpts{maxDepth: 4, collapseKeys: map[string]bool{"services": true, "networks": true}}

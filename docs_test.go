@@ -179,3 +179,11 @@ func TestDockerfileHardening(t *testing.T) {
 		t.Error(".dockerignore must exclude .git")
 	}
 }
+
+func TestREADMECompatibilityMatchesRecordedVersion(t *testing.T) {
+	ver := strings.TrimSpace(readFile(t, "testdata/contract/zimaos-version.txt"))
+	want := "Compatibility: tested against ZimaOS " + ver + "."
+	if !strings.Contains(readFile(t, "README.md"), want) {
+		t.Errorf("README.md must contain the line %q", want)
+	}
+}

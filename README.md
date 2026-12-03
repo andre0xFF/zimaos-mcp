@@ -5,6 +5,8 @@ MCP server (read-only by default) for the ZimaOS HTTP API, written in Go with th
 It works with any MCP client, over stdio or streamable HTTP.
 Proof of concept: LAN/VPN use only, never expose the API publicly.
 
+Compatibility: tested against ZimaOS unknown (not exposed by the API).
+
 ## Tools
 
 `zimaos_app_install_compose` rejects composes whose services use `privileged: true`, `pid: host`, `ipc: host`,
@@ -159,6 +161,7 @@ Run `claude mcp list` to check the connection.
 
 ## Release flow
 
+0. Run `make contract` against the box (see Development). Do not tag if it fails.
 1. Pick a version, for example `0.1.1`, and tag it: `git tag v0.1.1`.
 2. Build and push the multi-arch image: `make image-push IMAGE=ghcr.io/andre0xff/zimaos-mcp VERSION=0.1.1`.
 3. In `store/Apps/zimaos-mcp/docker-compose.yml`, set the image tag and `x-casaos.version` to the same version.
@@ -197,4 +200,20 @@ Lists the tools and calls each one, printing only byte counts and error flags.
     go vet ./...
     go test ./... -race
 
-Tests use `net/http/httptest` mocks; no ZimaOS instance or credentials are needed.
+`make test` is hermetic: `net/http/httptest` mocks plus recorded, redacted ZimaOS responses in `testdata/contract/`;
+no ZimaOS instance, network or credentials are needed.
+
+### Live API contract check
+
+    make contract           # compare the live box with the recorded shapes (GET only, plus login)
+    make contract-update    # re-record shapes, redacted fixtures and the version
+
+Both need `ZIMAOS_URL`, `ZIMAOS_USERNAME` and `ZIMAOS_PASSWORD`, read from the environment or from the env file
+`$(CONTRACT_ENV)` (default `~/.config/zimaos-mcp/contract.env`, sourced and never printed).
+`make contract` fails when a required field is missing or a recorded key is removed or changes type, and names the
+path and types only, never a value. New keys are reported as information. `make contract-update` redacts by default
+(every string becomes `s<N>`, every number `0`, except a short per-endpoint allowlist), then re-reads what it wrote
+and refuses to keep it if a live string, credential, host, IP or MAC is in it. Run it, review `git diff testdata`,
+and commit the result when ZimaOS changes. The endpoint list lives in `endpoints.go`.
+
+Update the "Compatibility" line above with the new version when `testdata/contract/zimaos-version.txt` changes.

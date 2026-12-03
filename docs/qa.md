@@ -12,6 +12,14 @@ run twice (deterministic apart from upstream timestamps in `index.json` and the 
 env labels restored in `dist/`, empty env values, and author/developer in `meta.json`.
 `build_dist.sh` needs network (pip, the upstream build script, registry digests).
 
+## Live API contract check (before tagging)
+
+    make contract
+
+Compares the live ZimaOS box with `testdata/contract/` (GET only, plus login; needs `ZIMAOS_URL`, `ZIMAOS_USERNAME`,
+`ZIMAOS_PASSWORD` or `$(CONTRACT_ENV)`). It must pass before a release tag. If ZimaOS changed on purpose, run
+`make contract-update`, review `git diff testdata`, and update the README "Compatibility" line.
+
 ## Covered by `go test` (`docs_test.go`)
 
 - Every `ZIMAOS_*` variable the code reads is in the README, and the README names no variable the code ignores.
@@ -20,6 +28,10 @@ env labels restored in `dist/`, empty env values, and author/developer in `meta.
 - Store compose: image tag equals `x-casaos.version`; author, developer, id and title set; `index: /healthz`, port 8080;
   amd64 and arm64; every env entry labelled, empty and read by the code; URL, username and password present.
 - Dockerfile: non-root `USER`, `HEALTHCHECK` on `/healthz`, version via ldflags, no credential `ENV`/`ARG`, `.git` in `.dockerignore`.
+
+- Recorded ZimaOS responses (`testdata/contract/`) parse with the real parsers, meet the required paths, and hold no
+  non-placeholder strings, IPs, MACs or tokens; the past drift incidents are flagged; the README "Compatibility"
+  version equals `testdata/contract/zimaos-version.txt`.
 
 ## Manual checks
 
