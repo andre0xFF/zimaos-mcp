@@ -1,3 +1,14 @@
+# CI
+#
+# What it does: Runs the project tests (`make test`: go vet and go test
+# with the race detector). It tells you if a change breaks the code.
+#
+# When it runs:
+#   - On every pull request.
+#   - On every push to `main`.
+#
+# Needs: no secrets. The Go version comes from `go.mod`.
+
 name: CI
 
 on:
