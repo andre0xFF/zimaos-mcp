@@ -115,7 +115,7 @@ By default the server speaks MCP over stdio. Set `ZIMAOS_MCP_LISTEN` (e.g. `:808
 ## Container image
 
     make image                                   # local build, tagged ghcr.io/owner/zimaos-mcp:<git version>
-    make image-push IMAGE=ghcr.io/<owner>/zimaos-mcp VERSION=v0.1.0   # multi-arch (amd64+arm64) push
+    make image-push IMAGE=ghcr.io/<owner>/zimaos-mcp VERSION=0.1.0    # multi-arch (amd64+arm64) push
 
 The image runs as a non-root user, listens on `:8080` (`ZIMAOS_MCP_LISTEN`) and has a `/healthz` HEALTHCHECK. Registry: `ghcr.io`, always pushed with a pinned version tag (not only `latest`).
 
