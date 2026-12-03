@@ -85,12 +85,15 @@ func TestInstallRejectsBadYAMLName(t *testing.T) {
 	}
 }
 
-func TestInstallStoreStripsNetworks(t *testing.T) {
+func TestInstallStoreKeepsNetworks(t *testing.T) {
 	var posted string
 	w, closeFn := newWriter(authed(func(rw http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.URL.Path == "/v2/app_management/apps/store1/compose":
-			rw.Write([]byte(`{"data":"name: shop\nservices:\n  a:\n    image: x\nnetworks:\n  default:\n    name: foo\n"}`))
+			if got := r.Header.Get("Accept"); got != "application/yaml" {
+				t.Errorf("Accept %q", got)
+			}
+			rw.Write([]byte("name: shop\nservices:\n  a:\n    image: x\n    networks: [foo]\nnetworks:\n  foo:\n    external: true\n"))
 		case r.Method == "POST":
 			b, _ := io.ReadAll(r.Body)
 			posted = string(b)
@@ -106,8 +109,67 @@ func TestInstallStoreStripsNetworks(t *testing.T) {
 	if res.IsError {
 		t.Fatal(resultText(t, res))
 	}
-	if strings.Contains(posted, "networks") || !strings.Contains(posted, "shop") {
+	if !strings.Contains(posted, "shop") || strings.Count(posted, "foo") != 3 || strings.Contains(posted, "external: true") || !strings.Contains(posted, "name: foo") {
 		t.Fatalf("posted %q", posted)
+	}
+}
+
+func TestInstallStoreJSONEnvelopeFallback(t *testing.T) {
+	var posted string
+	w, closeFn := newWriter(authed(func(rw http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/v2/app_management/apps/store1/compose":
+			rw.Write([]byte(`{"data":{"compose":{"name":"shop","services":{"a":{"image":"x"}}}}}`))
+		case r.Method == "POST":
+			b, _ := io.ReadAll(r.Body)
+			posted = string(b)
+			rw.Write([]byte(`{}`))
+		default:
+			rw.Write([]byte(`{"data":[{"name":"shop","status":"running"}]}`))
+		}
+	}), time.Second)
+	defer closeFn()
+	res, _, _ := w.installStore(context.Background(), "store1")
+	if res.IsError || !strings.Contains(posted, "name: shop") {
+		t.Fatalf("posted %q", posted)
+	}
+}
+
+func TestNormalizeNetworks(t *testing.T) {
+	cases := map[string]struct{ in, want, notWant string }{
+		"false removed":      {"networks:\n  a:\n    external: false\n    driver: bridge\n", "driver: bridge", "external"},
+		"true no name":       {"networks:\n  a:\n    external: true\n", "name: a", "external: true"},
+		"true with name":     {"networks:\n  a:\n    name: real\n    external: true\n", "name: real", "external: true"},
+		"object unchanged":   {"networks:\n  a:\n    external:\n      name: keep\n", "name: keep", "external: true"},
+		"service refs":       {"services:\n  s:\n    networks:\n      - a\n      - b\n  t:\n    networks:\n      a:\n        aliases: [x]\nnetworks:\n  a: {}\n  b: {}\n", "- a", ""},
+		"no networks":        {"name: x\nservices:\n  s:\n    image: i\n", "image: i", "networks"},
+		"empty network body": {"networks:\n  a:\n", "networks:", "external"},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			out, err := normalizeNetworks([]byte(c.in))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(string(out), c.want) || (c.notWant != "" && strings.Contains(string(out), c.notWant)) {
+				t.Fatalf("got %s", out)
+			}
+		})
+	}
+	if _, err := normalizeNetworks([]byte("")); err == nil {
+		t.Error("empty compose accepted")
+	}
+}
+
+func TestNormalizeNetworksPetio(t *testing.T) {
+	in := "name: petio\nservices:\n  petio:\n    image: p\n    networks: [default, petio-network]\n  mongo:\n    image: m\n    networks: [default, petio-network]\nnetworks:\n  default:\n    external: false\n  petio-network:\n    name: petio-network\n    external: false\n"
+	out, err := normalizeNetworks([]byte(in))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(out)
+	if strings.Count(s, "petio-network") != 4 || strings.Contains(s, "external") {
+		t.Fatalf("got %s", s)
 	}
 }
 
