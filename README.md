@@ -6,6 +6,11 @@ Proof of concept: LAN/VPN use only, never expose the API publicly.
 
 ## Tools
 
+`zimaos_app_install_compose` rejects composes whose services use `privileged: true`, `pid: host`, `ipc: host`,
+any `cap_add`, `devices` or `volumes_from`, `network_mode: container:…`/`service:…` (`host` is fine), or a bind mount of
+`/`, `/etc`, `/root`, `/boot` or `/var/run/docker.sock` (paths are normalised first). The error lists every violation
+and nothing is posted. Set `ZIMAOS_ALLOW_PRIVILEGED=1` to bypass the check. Store installs are exempt.
+
 | Tool | Endpoint |
 |---|---|
 | `zimaos_system_hardware` | `GET /v1/sys/hardware` |
@@ -48,6 +53,7 @@ Auth: logs in at `POST /v1/users/login` on first use, keeps the token in memory,
       -e ZIMAOS_PASSWORD=<password> \
       -e ZIMAOS_ALLOW_WRITE=1 \   # optional: enables the write tools
       -e ZIMAOS_WRITE_TIMEOUT=300s \   # optional: write-tool wait, default 120s
+      -e ZIMAOS_ALLOW_PRIVILEGED=1 \   # optional: disable the compose safety check
       -- /absolute/path/to/zimaos-mcp
 
 Credentials come only from env vars; nothing is hardcoded.
