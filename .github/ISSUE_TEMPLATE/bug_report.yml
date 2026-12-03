@@ -1,0 +1,23 @@
+name: Bug report
+description: Something does not work as documented
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes: {label: What happened, description: "What you expected vs what you got."}
+    validations: {required: true}
+  - type: textarea
+    id: repro
+    attributes: {label: Steps to reproduce}
+    validations: {required: true}
+  - type: input
+    id: version
+    attributes: {label: "zimaos-mcp version / image tag"}
+  - type: input
+    id: zimaos
+    attributes: {label: ZimaOS version}
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: "Remove tokens, passwords and compose env values before pasting."

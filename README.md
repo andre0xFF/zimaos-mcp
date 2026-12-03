@@ -225,3 +225,7 @@ Layout:
 | `internal/tools` | MCP tool definitions and registration (`tools.NewServer`) |
 | `internal/compose` | compose safety policy for `zimaos_app_install_compose` |
 | `internal/httpserver` | streamable HTTP transport, bearer auth, `/healthz` |
+
+## Contributing and license
+
+See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md) and the [MIT License](LICENSE).
