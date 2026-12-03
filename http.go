@@ -80,7 +80,10 @@ func serveListener(ctx context.Context, ln net.Listener, h http.Handler) error {
 	sctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	if err := srv.Shutdown(sctx); err != nil {
-		return err
+		// Long-lived MCP SSE streams can outlive the grace period; drop them
+		// so SIGTERM still ends in a clean exit instead of log.Fatal.
+		log.Printf("graceful shutdown incomplete (%v); closing remaining connections", err)
+		srv.Close()
 	}
 	if err := <-errc; !errors.Is(err, http.ErrServerClosed) {
 		return err
