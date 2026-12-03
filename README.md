@@ -77,7 +77,7 @@ Credentials come only from env vars; nothing is hardcoded.
 Prerequisites: a ZimaOS v2 box that can reach the published store and the container registry, and a ZimaOS user for the server to log in as.
 
 1. In ZimaOS, open **App Store** -> **Community Store** and add the store source URL: `<BASE_URL>/store.json`.
-   `<BASE_URL>` is the public URL of the built `dist/` folder (the `BASE_URL` of `scripts/build_dist.sh`, for example `https://<owner>.github.io/<repo>`).
+   `<BASE_URL>` is the public URL of the built `dist/` folder (the `BASE_URL` of `scripts/build_dist.sh`, for example `https://andre0xff.github.io/<repo>`).
 2. Open the **ZimaOS MCP** app and click **Install**.
 3. Fill in the environment variables on the install screen:
    - `ZIMAOS_URL`, `ZIMAOS_USERNAME`, `ZIMAOS_PASSWORD`: required. The server logs in to ZimaOS with these.
@@ -106,7 +106,7 @@ Use the value of `ZIMAOS_MCP_TOKEN` as `<token>`. Run `claude mcp list` to check
 ## Release flow
 
 1. Pick a version, for example `0.1.1`, and tag it: `git tag v0.1.1`.
-2. Build and push the multi-arch image: `make image-push IMAGE=ghcr.io/<owner>/zimaos-mcp VERSION=0.1.1`.
+2. Build and push the multi-arch image: `make image-push IMAGE=ghcr.io/andre0xff/zimaos-mcp VERSION=0.1.1`.
 3. In `store/Apps/zimaos-mcp/docker-compose.yml`, set the image tag and `x-casaos.version` to the same version.
 4. Rebuild the store: `BASE_URL=<BASE_URL> ./scripts/build_dist.sh`. The `Build store` GitHub workflow does the same on a push to `main` that changes `store/**`.
 5. Publish the new `dist/` folder at `<BASE_URL>`.
@@ -127,7 +127,7 @@ By default the server speaks MCP over stdio. Set `ZIMAOS_MCP_LISTEN` (e.g. `:808
 ## Container image
 
     make image                                   # local build, tagged ghcr.io/owner/zimaos-mcp:<git version>
-    make image-push IMAGE=ghcr.io/<owner>/zimaos-mcp VERSION=0.1.0    # multi-arch (amd64+arm64) push
+    make image-push IMAGE=ghcr.io/andre0xff/zimaos-mcp VERSION=0.1.0    # multi-arch (amd64+arm64) push
 
 The image runs as a non-root user, listens on `:8080` (`ZIMAOS_MCP_LISTEN`) and has a `/healthz` HEALTHCHECK. Registry: `ghcr.io`, always pushed with a pinned version tag (not only `latest`).
 

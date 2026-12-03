@@ -1,4 +1,4 @@
-IMAGE ?= ghcr.io/owner/zimaos-mcp
+IMAGE ?= ghcr.io/andre0xff/zimaos-mcp
 PLATFORMS ?= linux/amd64,linux/arm64
 VERSION ?= $(shell git describe --always --dirty 2>/dev/null || echo dev)
 

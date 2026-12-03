@@ -6,6 +6,11 @@ on:
     branches: [main]
     paths: ["store/**", ".github/workflows/build-store.yml"]
 
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -22,7 +27,8 @@ jobs:
           base-url: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
           cache-file: .cache/build_appstore/image-size-cache.json
           digest-cache-file: .cache/build_appstore/image-digest-cache.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
         with:
-          name: store-dist
           path: dist
+      - uses: actions/deploy-pages@v4
