@@ -20,6 +20,7 @@ and nothing is posted. Set `ZIMAOS_ALLOW_PRIVILEGED=1` to bypass the check. Stor
 | `zimaos_storage` | `GET /v2/local_storage/storage` |
 | `zimaos_raid` | `GET /v2/local_storage/raid` |
 | `zimaos_apps` | `GET /v2/app_management/web/appgrid` (trimmed) |
+| `zimaos_store_apps(query?, category?)` | `GET /v2/app_management/apps[?category=]`; search the store (max 100), returns the `store_app_id` for `zimaos_app_install_store` |
 | `zimaos_version` | probes `/v2/zimaos/zimaos/version`, `/v1/sys/version`, `/v2/zimaos/info` |
 
 ### Raw GET (opt-in, debugging)
@@ -64,7 +65,7 @@ Auth: logs in at `POST /v1/users/login` on first use, keeps the token in memory,
 
 Any MCP client can launch the binary as a stdio server. Give it the command (the absolute path to `zimaos-mcp`)
 and these env vars: `ZIMAOS_URL`, `ZIMAOS_USERNAME`, `ZIMAOS_PASSWORD`, plus the optional `ZIMAOS_ALLOW_WRITE`,
-`ZIMAOS_WRITE_TIMEOUT` and `ZIMAOS_ALLOW_PRIVILEGED`.
+`ZIMAOS_WRITE_TIMEOUT`, `ZIMAOS_ALLOW_RAW_GET` and `ZIMAOS_ALLOW_PRIVILEGED`.
 
 Generic `mcpServers` JSON, accepted by most clients (Cursor, Claude Desktop, Cline and others):
 
@@ -88,10 +89,11 @@ Example with Claude Code:
       -e ZIMAOS_URL=http://zimaos.local \
       -e ZIMAOS_USERNAME=<user> \
       -e ZIMAOS_PASSWORD=<password> \
-      -e ZIMAOS_ALLOW_WRITE=1 \   # optional: enables the write tools
-      -e ZIMAOS_WRITE_TIMEOUT=300s \   # optional: write-tool wait, default 120s
-      -e ZIMAOS_ALLOW_PRIVILEGED=1 \   # optional: disable the compose safety check
       -- /absolute/path/to/zimaos-mcp
+
+Optional extra `-e` flags (put them before the `--`): `ZIMAOS_ALLOW_WRITE=1` enables the write tools,
+`ZIMAOS_WRITE_TIMEOUT=300s` sets the write-tool wait (default 120s), `ZIMAOS_ALLOW_RAW_GET=1` enables `zimaos_api_get`,
+and `ZIMAOS_ALLOW_PRIVILEGED=1` disables the compose safety check.
 
 Credentials come only from env vars; nothing is hardcoded.
 
@@ -105,9 +107,9 @@ Prerequisites: a ZimaOS v2 box that can reach the published store and the contai
 3. Fill in the environment variables on the install screen:
    - `ZIMAOS_URL`, `ZIMAOS_USERNAME`, `ZIMAOS_PASSWORD`: required. The server logs in to ZimaOS with these.
    - `ZIMAOS_MCP_TOKEN`: set a long random string. Clients must send it as a bearer token.
-   - `ZIMAOS_ALLOW_RAW_GET`: leave empty, or set to `1` to enable the `zimaos_api_get` debug tool.
    - `ZIMAOS_ALLOW_WRITE`: leave empty for read-only tools, or set to `1` to enable the write tools.
-4. Start the app. Port `8080` serves MCP at `/mcp`. The app has no web interface: its open button shows `/healthz`, which returns `ok`.
+4. Optional: `ZIMAOS_ALLOW_RAW_GET`, `ZIMAOS_WRITE_TIMEOUT` and `ZIMAOS_ALLOW_PRIVILEGED` are not fields of the store compose; add them as custom environment variables in the app's Settings if needed.
+5. Start the app. Port `8080` serves MCP at `/mcp`. The app has no web interface: its open button shows `/healthz`, which returns `ok`.
 
 Expected result: `http://zimaos.local:8080/healthz` returns `ok`.
 
@@ -179,7 +181,7 @@ By default the server speaks MCP over stdio. Set `ZIMAOS_MCP_LISTEN` (e.g. `:808
 
 ## Container image
 
-    make image                                   # local build, tagged ghcr.io/owner/zimaos-mcp:<git version>
+    make image                                   # local build, tagged ghcr.io/andre0xff/zimaos-mcp:<git version>
     make image-push IMAGE=ghcr.io/andre0xff/zimaos-mcp VERSION=0.1.0    # multi-arch (amd64+arm64) push
 
 The image runs as a non-root user, listens on `:8080` (`ZIMAOS_MCP_LISTEN`) and has a `/healthz` HEALTHCHECK. Registry: `ghcr.io`, always pushed with a pinned version tag (not only `latest`).
