@@ -221,7 +221,7 @@ type installComposeArgs struct {
 	YAML string `json:"yaml" jsonschema:"docker compose YAML; top-level name: is the app name"`
 }
 type installStoreArgs struct {
-	StoreAppID string `json:"store_app_id" jsonschema:"store app id as shown by zimaos_apps"`
+	StoreAppID string `json:"store_app_id" jsonschema:"store app id, as found with zimaos_store_apps"`
 }
 type removeArgs struct {
 	Name       string `json:"name" jsonschema:"app name, matches ^[a-z0-9][a-z0-9_-]*$"`
