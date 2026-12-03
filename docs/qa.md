@@ -16,11 +16,12 @@ env labels restored in `dist/`, empty env values, and author/developer in `meta.
 
     make contract
 
-Compares the live ZimaOS box with `testdata/contract/` (GET only, plus login; needs `ZIMAOS_URL`, `ZIMAOS_USERNAME`,
-`ZIMAOS_PASSWORD` or `$(CONTRACT_ENV)`). It must pass before a release tag. If ZimaOS changed on purpose, run
-`make contract-update`, review `git diff testdata`, and update the README "Compatibility" line.
+Compares the live ZimaOS box with `internal/tools/testdata/contract/` (GET only, plus login; needs `ZIMAOS_URL`,
+`ZIMAOS_USERNAME` and `ZIMAOS_PASSWORD`, or the env file `$(CONTRACT_ENV)`). It must pass before a release tag. If
+ZimaOS changed on purpose, run `make contract-update`, review `git diff internal/tools/testdata` and update the README
+"Compatibility" line.
 
-## Covered by `go test` (`docs_test.go`)
+## Covered by `go test` (`cmd/zimaos-mcp/docs_test.go`)
 
 - Every `ZIMAOS_*` variable the code reads is in the README, and the README names no variable the code ignores.
 - Every registered tool is in the README, and the README names no tool the code does not register.
@@ -29,9 +30,9 @@ Compares the live ZimaOS box with `testdata/contract/` (GET only, plus login; ne
   amd64 and arm64; every env entry labelled, empty and read by the code; URL, username and password present.
 - Dockerfile: non-root `USER`, `HEALTHCHECK` on `/healthz`, version via ldflags, no credential `ENV`/`ARG`, `.git` in `.dockerignore`.
 
-- Recorded ZimaOS responses (`testdata/contract/`) parse with the real parsers, meet the required paths, and hold no
-  non-placeholder strings, IPs, MACs or tokens; the past drift incidents are flagged; the README "Compatibility"
-  version equals `testdata/contract/zimaos-version.txt`.
+- Recorded ZimaOS responses (`internal/tools/testdata/contract/`) parse with the real parsers and meet the required
+  paths; they hold no non-placeholder strings, IPs, MACs or tokens; the past drift incidents are flagged; the README
+  "Compatibility" version equals `zimaos-version.txt`.
 
 ## Manual checks
 
@@ -40,6 +41,7 @@ Compares the live ZimaOS box with `testdata/contract/` (GET only, plus login; ne
 - [ ] Stdio snippet: `claude mcp add zimaos -e ZIMAOS_URL=... -- ./zimaos-mcp` (see `smoke.sh`).
 - [ ] After `scripts/build_dist.sh`, open `dist/apps/*/docker-compose.yml`: service `x-casaos.envs` present.
 - [ ] Live install through the ZimaOS store (run by the coordinator on zimaos.local).
+- [ ] Live write canary before a release that touches `internal/tools/writes.go` or `internal/zimaos/client.go`, or after a ZimaOS version change: `make canary CONFIRM=zimaos.local` (changes the live box; human-run only).
 
 ## Known limitations
 
