@@ -287,3 +287,12 @@ func TestStdioLoginFailureAndUnreachable(t *testing.T) {
 		t.Errorf("unreachable: isError=%v out=%q", isErr, out)
 	}
 }
+
+// TestMain removes the temp dir holding the binary built by qaBinary.
+func TestMain(m *testing.M) {
+	code := m.Run()
+	if binPath != "" {
+		os.RemoveAll(filepath.Dir(binPath))
+	}
+	os.Exit(code)
+}
