@@ -29,6 +29,31 @@ func newHTTPHandler(s *mcp.Server, token string) http.Handler {
 	return mux
 }
 
+// newUnconfiguredHandler serves the placeholder used in HTTP mode when required
+// env vars are missing: /healthz answers 200 so the container counts as running,
+// /mcp answers 503. Both bodies name the missing vars, never their values.
+func newUnconfiguredHandler(missing []string) http.Handler {
+	msg := "not configured: missing " + strings.Join(missing, ", ") + "\n"
+	mux := http.NewServeMux()
+	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.Write([]byte(msg))
+	})
+	mux.HandleFunc("/mcp", func(w http.ResponseWriter, _ *http.Request) {
+		http.Error(w, strings.TrimSuffix(msg, "\n"), http.StatusServiceUnavailable)
+	})
+	return mux
+}
+
+// serveUnconfigured serves newUnconfiguredHandler on addr until ctx is cancelled.
+func serveUnconfigured(ctx context.Context, addr string, missing []string) error {
+	ln, err := net.Listen("tcp", addr)
+	if err != nil {
+		return err
+	}
+	return serveListener(ctx, ln, newUnconfiguredHandler(missing))
+}
+
 func requireBearer(token string, next http.Handler) http.Handler {
 	want := []byte(token)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
