@@ -1,4 +1,4 @@
-package main
+package tools
 
 import (
 	"context"
@@ -66,7 +66,7 @@ func TestStoreAppsQuery(t *testing.T) {
 func TestStoreAppsCap(t *testing.T) {
 	var sb strings.Builder
 	sb.WriteString(`{"data":{"list":{`)
-	for i := 0; i < 105; i++ {
+	for i := range 105 {
 		if i > 0 {
 			sb.WriteString(",")
 		}
