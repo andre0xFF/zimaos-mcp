@@ -1,0 +1,796 @@
+{
+  "data": {
+    "installed": [
+      "s73",
+      "s74",
+      "s75",
+      "s76",
+      "s77",
+      "s78",
+      "s79",
+      "s80",
+      "s81",
+      "s82",
+      "s83",
+      "s84",
+      "s85",
+      "s86",
+      "s87",
+      "s88",
+      "s89",
+      "s90",
+      "s91",
+      "s92",
+      "s93",
+      "s94",
+      "s95",
+      "s96",
+      "s97",
+      "s98",
+      "s99",
+      "s100",
+      "s101",
+      "s102",
+      "s103",
+      "s104",
+      "s105"
+    ],
+    "list": [
+      {
+        "apps": {
+          "homeassistant": {
+            "devices": null,
+            "envs": [
+              {
+                "container": "s107",
+                "description": {
+                  "en_US": "s108"
+                }
+              },
+              {
+                "container": "s109",
+                "description": {
+                  "en_US": "s110"
+                }
+              },
+              {
+                "container": "s112",
+                "description": {
+                  "en_US": "s111"
+                }
+              }
+            ],
+            "image": "s34",
+            "ports": null,
+            "volumes": [
+              {
+                "container": "s113",
+                "description": {
+                  "en_US": "s114"
+                }
+              }
+            ]
+          }
+        },
+        "architectures": [
+          "s122",
+          "s123"
+        ],
+        "author": "s125",
+        "category": "Home",
+        "description": {
+          "en_US": "s115"
+        },
+        "developer": "s124",
+        "icon": "s35",
+        "index": "s7",
+        "main": "s99",
+        "port_map": "8123",
+        "release_note": "s116",
+        "scheme": "http",
+        "screenshot_link": [
+          "s117",
+          "s118",
+          "s119",
+          "s120"
+        ],
+        "store_app_id": "homeassistant",
+        "tagline": {
+          "en_US": "Open source home automation that puts local control and privacy first."
+        },
+        "thumbnail": "s121",
+        "tips": {
+          "before_install": null
+        },
+        "title": {
+          "en_US": "Home Assistant"
+        },
+        "version": "s106"
+      },
+      {
+        "apps": {
+          "jellyfin": {
+            "devices": null,
+            "envs": [
+              {
+                "container": "s107",
+                "description": {
+                  "en_US": "s108"
+                }
+              },
+              {
+                "container": "s109",
+                "description": {
+                  "en_US": "s149"
+                }
+              },
+              {
+                "container": "s112",
+                "description": {
+                  "en_US": "s150"
+                }
+              },
+              {
+                "container": "s151",
+                "description": {
+                  "en_US": "s152"
+                }
+              }
+            ],
+            "image": "s153",
+            "ports": [
+              {
+                "container": "s136",
+                "description": {
+                  "en_US": "s137"
+                }
+              },
+              {
+                "container": "s138",
+                "description": {
+                  "en_US": "s139"
+                }
+              },
+              {
+                "container": "s140",
+                "description": {
+                  "en_US": "s141"
+                }
+              },
+              {
+                "container": "s142",
+                "description": {
+                  "en_US": "s143"
+                }
+              }
+            ],
+            "volumes": [
+              {
+                "container": "s113",
+                "description": {
+                  "en_US": "s144"
+                }
+              },
+              {
+                "container": "s145",
+                "description": {
+                  "en_US": "s146"
+                }
+              },
+              {
+                "container": "s147",
+                "description": {
+                  "en_US": "s148"
+                }
+              }
+            ]
+          }
+        },
+        "architectures": [
+          "s122",
+          "s123"
+        ],
+        "author": "s125",
+        "category": "Media",
+        "description": {
+          "en_US": "s132"
+        },
+        "developer": "s126",
+        "icon": "s127",
+        "index": "s7",
+        "main": "s131",
+        "port_map": "8097",
+        "release_note": "s128",
+        "scheme": "http",
+        "screenshot_link": [
+          "s133",
+          "s134",
+          "s135"
+        ],
+        "store_app_id": "jellyfin",
+        "tagline": {
+          "en_US": "The personal Media System"
+        },
+        "thumbnail": "s129",
+        "tips": {
+          "before_install": null
+        },
+        "title": {
+          "en_US": "Jellyfin"
+        },
+        "version": "s130"
+      },
+      {
+        "apps": {
+          "plex": {
+            "devices": null,
+            "envs": [
+              {
+                "container": "s109",
+                "description": {
+                  "en_US": "s159"
+                }
+              },
+              {
+                "container": "s112",
+                "description": {
+                  "en_US": "s160"
+                }
+              },
+              {
+                "container": "s161",
+                "description": {
+                  "en_US": "s162"
+                }
+              }
+            ],
+            "image": "s47",
+            "ports": null,
+            "volumes": [
+              {
+                "container": "s113",
+                "description": {
+                  "en_US": "s157"
+                }
+              },
+              {
+                "container": "s145",
+                "description": {
+                  "en_US": "s158"
+                }
+              }
+            ]
+          }
+        },
+        "architectures": [
+          "s122",
+          "s123"
+        ],
+        "author": "s125",
+        "category": "Media",
+        "description": {
+          "en_US": "s163"
+        },
+        "developer": "s169",
+        "icon": "s155",
+        "index": "s48",
+        "main": "s81",
+        "port_map": "32400",
+        "release_note": "s164",
+        "scheme": "http",
+        "screenshot_link": [
+          "s165",
+          "s166",
+          "s167"
+        ],
+        "store_app_id": "plex",
+        "tagline": {
+          "en_US": "Stream Movies \u0026 TV Shows"
+        },
+        "thumbnail": "s154",
+        "tips": {
+          "before_install": {
+            "en_US": "s156"
+          }
+        },
+        "title": {
+          "en_US": "Plex"
+        },
+        "version": "s168"
+      },
+      {
+        "apps": {
+          "nextcloud": {
+            "devices": null,
+            "envs": null,
+            "image": "s178",
+            "ports": [
+              {
+                "container": "s179",
+                "description": {
+                  "en_US": "s137"
+                }
+              },
+              {
+                "container": "s180",
+                "description": {
+                  "en_US": "s139"
+                }
+              }
+            ],
+            "volumes": [
+              {
+                "container": "s181",
+                "description": {
+                  "en_US": "s182"
+                }
+              }
+            ]
+          }
+        },
+        "architectures": [
+          "s122",
+          "s183",
+          "s123",
+          "s184",
+          "s185",
+          "s186"
+        ],
+        "author": "s125",
+        "category": "Productivity",
+        "description": {
+          "en_US": "s188"
+        },
+        "developer": "s189",
+        "icon": "s190",
+        "index": "s7",
+        "main": "s187",
+        "port_map": "10081",
+        "release_note": "s172",
+        "scheme": "http",
+        "screenshot_link": [
+          "s173",
+          "s174",
+          "s175",
+          "s176",
+          "s177"
+        ],
+        "store_app_id": "nextcloud",
+        "tagline": {
+          "en_US": "Content collaboration platform"
+        },
+        "thumbnail": "s170",
+        "tips": {
+          "before_install": null
+        },
+        "title": {
+          "en_US": "Nextcloud"
+        },
+        "version": "s171"
+      },
+      {
+        "apps": {
+          "syncthing": {
+            "devices": null,
+            "envs": [
+              {
+                "container": "s107",
+                "description": {
+                  "en_US": "s108"
+                }
+              },
+              {
+                "container": "s109",
+                "description": {
+                  "en_US": "s205"
+                }
+              },
+              {
+                "container": "s112",
+                "description": {
+                  "en_US": "s206"
+                }
+              }
+            ],
+            "image": "s195",
+            "ports": [
+              {
+                "container": "s196",
+                "description": {
+                  "en_US": "s137"
+                }
+              },
+              {
+                "container": "s197",
+                "description": {
+                  "en_US": "s198"
+                }
+              },
+              {
+                "container": "s197",
+                "description": {
+                  "en_US": "s199"
+                }
+              },
+              {
+                "container": "s200",
+                "description": {
+                  "en_US": "s201"
+                }
+              }
+            ],
+            "volumes": [
+              {
+                "container": "s113",
+                "description": {
+                  "en_US": "s202"
+                }
+              },
+              {
+                "container": "s203",
+                "description": {
+                  "en_US": "s204"
+                }
+              }
+            ]
+          }
+        },
+        "architectures": [
+          "s122",
+          "s123"
+        ],
+        "author": "s125",
+        "category": "Productivity",
+        "description": {
+          "en_US": "s207"
+        },
+        "developer": "s210",
+        "icon": "s209",
+        "index": "s7",
+        "main": "s97",
+        "port_map": "8384",
+        "release_note": "s191",
+        "scheme": "http",
+        "screenshot_link": [
+          "s192",
+          "s193"
+        ],
+        "store_app_id": "syncthing",
+        "tagline": {
+          "en_US": "Open decentralized file synchronization"
+        },
+        "thumbnail": "s208",
+        "tips": {
+          "before_install": null
+        },
+        "title": {
+          "en_US": "Syncthing"
+        },
+        "version": "s194"
+      },
+      {
+        "apps": {
+          "transmission": {
+            "devices": null,
+            "envs": [
+              {
+                "container": "s109",
+                "description": {
+                  "en_US": "s3"
+                }
+              },
+              {
+                "container": "s112",
+                "description": {
+                  "en_US": "s3"
+                }
+              },
+              {
+                "container": "s107",
+                "description": {
+                  "en_US": "s3"
+                }
+              },
+              {
+                "container": "s214",
+                "description": {
+                  "en_US": "s3"
+                }
+              },
+              {
+                "container": "s215",
+                "description": {
+                  "en_US": "s3"
+                }
+              },
+              {
+                "container": "s216",
+                "description": {
+                  "en_US": "s3"
+                }
+              },
+              {
+                "container": "s217",
+                "description": {
+                  "en_US": "s3"
+                }
+              }
+            ],
+            "image": "s218",
+            "ports": [
+              {
+                "container": "s219",
+                "description": {
+                  "en_US": "s3"
+                }
+              },
+              {
+                "container": "s220",
+                "description": {
+                  "en_US": "s3"
+                }
+              },
+              {
+                "container": "s220",
+                "description": {
+                  "en_US": "s3"
+                }
+              }
+            ],
+            "volumes": [
+              {
+                "container": "s113",
+                "description": {
+                  "en_US": "s3"
+                }
+              },
+              {
+                "container": "s221",
+                "description": {
+                  "en_US": "s3"
+                }
+              },
+              {
+                "container": "s222",
+                "description": {
+                  "en_US": "s3"
+                }
+              }
+            ]
+          }
+        },
+        "architectures": [
+          "s122",
+          "s123"
+        ],
+        "author": "s125",
+        "category": "Media",
+        "description": {
+          "en_US": "s224"
+        },
+        "developer": "s227",
+        "icon": "s228",
+        "index": "s7",
+        "main": "s223",
+        "port_map": "9091",
+        "release_note": "s229",
+        "scheme": "http",
+        "screenshot_link": [
+          "s211",
+          "s212",
+          "s213"
+        ],
+        "store_app_id": "transmission",
+        "tagline": {
+          "en_US": "Transmission is a cross-platform BitTorrent client"
+        },
+        "thumbnail": "s225",
+        "tips": {
+          "before_install": {
+            "en_US": "s226"
+          }
+        },
+        "title": {
+          "en_US": "Transmission"
+        },
+        "version": "s230"
+      },
+      {
+        "apps": {
+          "qbittorrent": {
+            "devices": null,
+            "envs": [
+              {
+                "container": "s107",
+                "description": {
+                  "en_US": "s108"
+                }
+              },
+              {
+                "container": "s109",
+                "description": {
+                  "en_US": "s234"
+                }
+              },
+              {
+                "container": "s112",
+                "description": {
+                  "en_US": "s235"
+                }
+              },
+              {
+                "container": "s236",
+                "description": {
+                  "en_US": "s237"
+                }
+              }
+            ],
+            "image": "s238",
+            "ports": [
+              {
+                "container": "s239",
+                "description": {
+                  "en_US": "s137"
+                }
+              }
+            ],
+            "volumes": [
+              {
+                "container": "s113",
+                "description": {
+                  "en_US": "s240"
+                }
+              },
+              {
+                "container": "s203",
+                "description": {
+                  "en_US": "s241"
+                }
+              }
+            ]
+          }
+        },
+        "architectures": [
+          "s122",
+          "s123"
+        ],
+        "author": "s125",
+        "category": "Media",
+        "description": {
+          "en_US": "s246"
+        },
+        "developer": "s232",
+        "icon": "s233",
+        "index": "s7",
+        "main": "s93",
+        "port_map": "8181",
+        "release_note": "s247",
+        "scheme": "http",
+        "screenshot_link": [
+          "s243",
+          "s244",
+          "s245"
+        ],
+        "store_app_id": "qbittorrent",
+        "tagline": {
+          "en_US": "P2P bittorrent download"
+        },
+        "thumbnail": "s248",
+        "tips": {
+          "before_install": {
+            "en_US": "s242"
+          }
+        },
+        "title": {
+          "en_US": "qBittorrent"
+        },
+        "version": "s231"
+      },
+      {
+        "apps": {
+          "pihole": {
+            "devices": null,
+            "envs": [
+              {
+                "container": "s107",
+                "description": {
+                  "en_US": "s108"
+                }
+              },
+              {
+                "container": "s254",
+                "description": {
+                  "en_US": "s253"
+                }
+              },
+              {
+                "container": "s256",
+                "description": {
+                  "en_US": "s255"
+                }
+              }
+            ],
+            "image": "s257",
+            "ports": [
+              {
+                "container": "s179",
+                "description": {
+                  "en_US": "s137"
+                }
+              },
+              {
+                "container": "s258",
+                "description": {
+                  "en_US": "s259"
+                }
+              },
+              {
+                "container": "s258",
+                "description": {
+                  "en_US": "s259"
+                }
+              },
+              {
+                "container": "s180",
+                "description": {
+                  "en_US": "s260"
+                }
+              }
+            ],
+            "volumes": [
+              {
+                "container": "s251",
+                "description": {
+                  "en_US": "s252"
+                }
+              }
+            ]
+          }
+        },
+        "architectures": [
+          "s122",
+          "s123",
+          "s184",
+          "s183"
+        ],
+        "author": "s125",
+        "category": "Networking",
+        "description": {
+          "en_US": "s261"
+        },
+        "developer": "s270",
+        "icon": "s262",
+        "index": "s263",
+        "main": "s264",
+        "port_map": "8800",
+        "release_note": "s265",
+        "scheme": "http",
+        "screenshot_link": [
+          "s266",
+          "s267",
+          "s268"
+        ],
+        "store_app_id": "pihole",
+        "tagline": {
+          "en_US": "Network-wide Ad Blocking"
+        },
+        "thumbnail": "s249",
+        "tips": {
+          "before_install": {
+            "en_US": "s269"
+          }
+        },
+        "title": {
+          "en_US": "Pi-hole"
+        },
+        "version": "s250"
+      }
+    ],
+    "sort": {
+      "current_page": 0,
+      "sort_type": "s271",
+      "total_count": 0,
+      "total_page": 0
+    }
+  }
+}

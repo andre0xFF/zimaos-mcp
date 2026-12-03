@@ -1,0 +1,23 @@
+{
+  "data": {
+    "token": {
+      "access_token": "string",
+      "expires_at": "number",
+      "refresh_token": "string"
+    },
+    "user": {
+      "ZormLastId": "number",
+      "avatar": "string",
+      "created_at": "string",
+      "description": "string",
+      "email": "string",
+      "id": "number",
+      "nickname": "string",
+      "role": "string",
+      "updated_at": "string",
+      "username": "string"
+    }
+  },
+  "message": "string",
+  "success": "number"
+}

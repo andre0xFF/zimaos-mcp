@@ -12,7 +12,7 @@ var placeholderRE = regexp.MustCompile(`^s\d+$`)
 // number 0, except values under allowlisted keys. The allowlist is per endpoint.
 
 // storeAllow is the only data kept verbatim in appgrid and store responses.
-var storeAllow = setOf("status", "app_type", "scheme", "name", "store_app_id", "id", "category", "title", "tagline", "en_us", "en_US", "port_map", "port")
+var storeAllow = setOf("status", "app_type", "scheme", "name", "store_app_id", "id", "category", "title", "tagline", "port_map", "port")
 
 // fixtureAllow maps a contract key to its allowlist. Keys not listed are fully
 // placeholdered (local_storage/*, sys/*, version, store compose).
@@ -56,7 +56,7 @@ func redact(v any, parent string, allow map[string]bool, n *namer) any {
 		out := map[string]any{}
 		if isLocalised(t) {
 			en, _ := localisedEn(t)
-			out[en] = redact(t[en], en, allow, n)
+			out[en] = redact(t[en], parent, allow, n) // the text is allowlisted via its field (title, tagline)
 			return out
 		}
 		for k, c := range t {
@@ -115,6 +115,9 @@ func leakyStrings(v any, parent string, allow map[string]bool) []string {
 	var out []string
 	switch t := v.(type) {
 	case map[string]any:
+		if en, ok := localisedEn(t); ok {
+			return leakyStrings(t[en], parent, allow)
+		}
 		for k, c := range t {
 			if k == "environment" { // blanked by redact: map values empty, list items "NAME="
 				switch e := c.(type) {
@@ -152,6 +155,17 @@ func leakyStrings(v any, parent string, allow map[string]bool) []string {
 func allStrings(v any, parent string, allow map[string]bool, pub, priv map[string]bool) {
 	switch t := v.(type) {
 	case map[string]any:
+		if en, ok := localisedEn(t); ok {
+			for k, c := range t {
+				pub[k] = true
+				if k == en {
+					allStrings(c, parent, allow, pub, priv)
+				} else {
+					allStrings(c, "", nil, pub, priv)
+				}
+			}
+			return
+		}
 		for k, c := range t {
 			pub[k] = true
 			allStrings(c, k, allow, pub, priv)

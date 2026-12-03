@@ -1,0 +1,34 @@
+{
+  "data": [
+    {
+      "avail": "string",
+      "children": [
+        "object|unknown"
+      ],
+      "children_number": "number",
+      "disk_interface": "string",
+      "disk_type": "string",
+      "free": "bool",
+      "fs_type": "string",
+      "hctl": "string",
+      "health": "bool",
+      "index": "number",
+      "model": "string",
+      "name": "string",
+      "need_format": "bool",
+      "path": "string",
+      "percentage_used": "number",
+      "power_on_hours": "number",
+      "read_only": "bool",
+      "rota": "bool",
+      "serial": "string",
+      "size": "number",
+      "storage_name": "string",
+      "support": "bool",
+      "temperature": "number",
+      "uuid": "string",
+      "vendor": "string"
+    }
+  ],
+  "message": "string"
+}
