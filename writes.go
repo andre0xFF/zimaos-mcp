@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log"
+	"log/slog"
 	"net/url"
 	"os"
 	"regexp"
@@ -41,6 +41,7 @@ type writer struct {
 func (w *writer) installCompose(ctx context.Context, composeYAML []byte, progress func(string)) (*mcp.CallToolResult, any, error) {
 	if !w.allowPrivileged {
 		if v := checkCompose(composeYAML); len(v) > 0 {
+			slog.Warn("compose rejected by safety policy", "violations", len(v))
 			return fail(fmt.Errorf("compose rejected by safety policy: %s; %s", strings.Join(v, "; "), bypassHint))
 		}
 	}
@@ -86,6 +87,7 @@ func (w *writer) poll(ctx context.Context, name string, progress func(string), d
 			return st, true, nil
 		}
 		if time.Now().After(deadline) {
+			slog.Warn("timed out waiting for app state", "app", name, "last_status", st, "timeout", w.timeout.String())
 			return st, false, nil
 		}
 		select {
@@ -111,6 +113,7 @@ func (w *writer) install(ctx context.Context, composeYAML []byte, progress func(
 	} else if cur != "" {
 		return fail(fmt.Errorf("app %q already installed (status %s); remove it first", doc.Name, cur))
 	}
+	slog.Info("write: installing app", "app", doc.Name)
 	if _, err := w.c.do(ctx, "POST", "/v2/app_management/compose", composeYAML, "application/yaml", ""); err != nil {
 		return fail(err)
 	}
@@ -203,6 +206,7 @@ func (w *writer) remove(ctx context.Context, name string, deleteData bool, progr
 	if err := validName(name); err != nil {
 		return fail(err)
 	}
+	slog.Info("write: removing app", "app", name, "delete_data", deleteData)
 	p := fmt.Sprintf("/v2/app_management/compose/%s?delete_config_folder=%t", name, deleteData)
 	if _, err := w.c.do(ctx, "DELETE", p, nil, "", ""); err != nil {
 		return fail(err)
@@ -238,6 +242,7 @@ func (w *writer) control(ctx context.Context, name, action string, progress func
 	if cur == "" {
 		return fail(fmt.Errorf("app %q is not installed", name))
 	}
+	slog.Info("write: controlling app", "app", name, "action", action, "from_status", cur)
 	body, _ := json.Marshal(action)
 	if _, err := w.c.do(ctx, "PUT", "/v2/app_management/compose/"+name+"/status", body, "application/json", ""); err != nil {
 		return fail(err)
@@ -293,7 +298,7 @@ func writeTimeout(raw string) time.Duration {
 	}
 	d, err := time.ParseDuration(raw)
 	if err != nil || d <= 0 {
-		log.Printf("warning: invalid ZIMAOS_WRITE_TIMEOUT %q; using %s", raw, def)
+		slog.Warn("invalid ZIMAOS_WRITE_TIMEOUT; using default", "value", raw, "default", def.String())
 		return def
 	}
 	return d

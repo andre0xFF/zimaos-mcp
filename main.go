@@ -9,7 +9,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"log"
+	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
@@ -108,6 +108,7 @@ func keep(keys ...string) func(any) any {
 // buildServer registers all tools on a new MCP server.
 func buildServer(c *client) *mcp.Server {
 	s := mcp.NewServer(&mcp.Implementation{Name: "zimaos-mcp", Version: version}, nil)
+	s.AddReceivingMiddleware(loggingMiddleware)
 	addGet(s, c, "zimaos_system_hardware", "Hardware info (CPU arch, drive model) of the ZimaOS host.", "/v1/sys/hardware", nil)
 	addGet(s, c, "zimaos_system_utilization", "Live utilization: CPU, GPU, memory, network, system disk.", "/v1/sys/utilization", nil)
 	addGet(s, c, "zimaos_disks", "Physical disks with model, size, health, temperature, partitions.", "/v2/local_storage/disk", nil)
@@ -128,9 +129,9 @@ func buildServer(c *client) *mcp.Server {
 }
 
 func main() {
-	log.SetOutput(os.Stderr)
+	setupLogging(os.Stderr, os.Getenv("ZIMAOS_LOG_LEVEL"), os.Getenv("ZIMAOS_LOG_FORMAT"))
 	if exit, err := handleFlags(os.Args[1:], os.Stdout); err != nil {
-		log.Fatal(err)
+		fatal("invalid arguments", err)
 	} else if exit {
 		return
 	}
@@ -139,31 +140,50 @@ func main() {
 	listen := os.Getenv("ZIMAOS_MCP_LISTEN")
 	missing := missingConfig(base, user, pass)
 	if len(missing) > 0 && listen == "" {
-		log.Fatal("ZIMAOS_URL, ZIMAOS_USERNAME and ZIMAOS_PASSWORD must be set")
+		fatal("not configured: set the missing variables", nil, "missing", strings.Join(missing, ","))
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
 	defer stop()
 	if len(missing) > 0 {
 		// HTTP mode: stay up so the app platform (e.g. ZimaOS) sees the
 		// container running and lets the user edit its settings.
-		log.Printf("not configured: missing %s; serving /healthz only until set", strings.Join(missing, ", "))
+		slog.Warn("not configured; serving /healthz only until set", "missing", strings.Join(missing, ","))
 		if err := serveUnconfigured(ctx, listen, missing); err != nil {
-			log.Fatal(err)
+			fatal("server failed", err)
 		}
 		return
 	}
 	c := &client{base: base, user: user, pass: pass, http: &http.Client{Timeout: 15 * time.Second}}
 
 	s := buildServer(c)
+	transport := "stdio"
+	if listen != "" {
+		transport = "http"
+	}
+	slog.Info("starting", "version", version, "transport", transport, "url", base,
+		"allow_write", os.Getenv("ZIMAOS_ALLOW_WRITE") == "1",
+		"allow_raw_get", os.Getenv("ZIMAOS_ALLOW_RAW_GET") == "1",
+		"allow_privileged", os.Getenv("ZIMAOS_ALLOW_PRIVILEGED") == "1")
 	if listen == "" {
-		if err := s.Run(context.Background(), &mcp.StdioTransport{}); err != nil {
-			log.Fatal(err)
+		if err := s.Run(ctx, &mcp.StdioTransport{}); err != nil && ctx.Err() == nil {
+			fatal("stdio server failed", err)
 		}
+		slog.Info("stopped")
 		return
 	}
 	if err := serveHTTP(ctx, listen, s, os.Getenv("ZIMAOS_MCP_TOKEN")); err != nil {
-		log.Fatal(err)
+		fatal("server failed", err)
 	}
+	slog.Info("stopped")
+}
+
+// fatal logs at error level and exits 1.
+func fatal(msg string, err error, args ...any) {
+	if err != nil {
+		args = append(args, "error", err)
+	}
+	slog.Error(msg, args...)
+	os.Exit(1)
 }
 
 // missingConfig returns the names (never values) of required env vars that are empty.

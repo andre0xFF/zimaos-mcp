@@ -97,6 +97,15 @@ and `ZIMAOS_ALLOW_PRIVILEGED=1` disables the compose safety check.
 
 Credentials come only from env vars; nothing is hardcoded.
 
+## Logging
+
+Logs go to stderr (stdout is the MCP protocol in stdio mode) via `log/slog`. `ZIMAOS_LOG_LEVEL` (`debug`, `info` default,
+`warn`, `error`) and `ZIMAOS_LOG_FORMAT` (`text` default, or `json`) control them. At `info` you get startup config
+(version, transport, ZimaOS URL, which opt-in flags are on), logins, one line per tool call (name, duration, outcome),
+an audit line per write (app name and action only), safety-policy rejections, and rejected bearer tokens. `debug` adds
+one line per upstream ZimaOS request (method, path without query, status, duration). Tokens, passwords, tool arguments,
+compose YAML and response bodies are never logged.
+
 ## Install from the ZimaOS app store
 
 Prerequisites: a ZimaOS v2 box that can reach the published store and the container registry, and a ZimaOS user for the server to log in as.

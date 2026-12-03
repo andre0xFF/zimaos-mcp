@@ -6,9 +6,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"strings"
 	"sync"
+	"time"
 )
 
 // statusError is returned for a non-2xx, non-401 response. body is ZimaOS's own
@@ -68,6 +70,7 @@ func (c *client) login(ctx context.Context) error {
 		return fmt.Errorf("login: %w", err)
 	}
 	if resp.StatusCode != 200 {
+		slog.Error("ZimaOS login failed", "status", resp.StatusCode)
 		return fmt.Errorf("login failed: HTTP %d", resp.StatusCode)
 	}
 	var r struct {
@@ -81,6 +84,7 @@ func (c *client) login(ctx context.Context) error {
 		return fmt.Errorf("login: no access token in response")
 	}
 	c.token = r.Data.Token.Access
+	slog.Info("logged in to ZimaOS")
 	return nil
 }
 
@@ -123,11 +127,14 @@ func (c *client) do(ctx context.Context, method, path string, body []byte, conte
 		if accept != "" {
 			req.Header.Set("Accept", accept)
 		}
+		start := time.Now()
 		resp, err := c.http.Do(req)
 		if err != nil {
+			slog.Warn("upstream request failed", "method", method, "path", logPath(path), "duration", time.Since(start).Round(time.Millisecond), "error", err)
 			return nil, err
 		}
 		status := resp.StatusCode
+		slog.Debug("upstream request", "method", method, "path", logPath(path), "status", status, "duration", time.Since(start).Round(time.Millisecond))
 		var raw []byte
 		if status >= 200 && status <= 299 {
 			raw, err = io.ReadAll(io.LimitReader(resp.Body, respBodyMax))
@@ -139,6 +146,7 @@ func (c *client) do(ctx context.Context, method, path string, body []byte, conte
 			return nil, fmt.Errorf("%s %s: reading response: %w", method, path, err)
 		}
 		if status == 401 {
+			slog.Warn("upstream returned 401", "method", method, "path", logPath(path), "attempt", attempt+1)
 			if attempt == 0 {
 				if tok, err = c.tokenFor(ctx, tok); err != nil {
 					return nil, err
