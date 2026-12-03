@@ -62,6 +62,17 @@ Auth: logs in at `POST /v1/users/login` on first use, keeps the token in memory,
 
 Credentials come only from env vars; nothing is hardcoded.
 
+## HTTP transport (optional)
+
+By default the server speaks MCP over stdio. Set `ZIMAOS_MCP_LISTEN` (e.g. `:8080`) to serve streamable HTTP at `/mcp` instead:
+
+    ZIMAOS_MCP_LISTEN=:8080 ZIMAOS_MCP_TOKEN=<token> ./zimaos-mcp
+    claude mcp add --transport http zimaos http://localhost:8080/mcp --header "Authorization: Bearer <token>"
+
+- `ZIMAOS_MCP_TOKEN`: when set, `/mcp` requires `Authorization: Bearer <token>` (401 otherwise). Listening on a non-loopback address without a token logs a warning; keep such a server on a trusted LAN/VPN only.
+- `/healthz` needs no auth and returns 200 (for Docker healthchecks).
+- SIGTERM/SIGINT shut the server down gracefully.
+
 ## Smoke test
 
     ZIMAOS_URL=... ZIMAOS_USERNAME=... ZIMAOS_PASSWORD=... ./smoke.sh

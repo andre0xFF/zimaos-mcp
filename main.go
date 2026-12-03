@@ -12,7 +12,9 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"os/signal"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -103,20 +105,8 @@ func keep(keys ...string) func(any) any {
 	}
 }
 
-func main() {
-	log.SetOutput(os.Stderr)
-	if exit, err := handleFlags(os.Args[1:], os.Stdout); err != nil {
-		log.Fatal(err)
-	} else if exit {
-		return
-	}
-	base := strings.TrimRight(os.Getenv("ZIMAOS_URL"), "/")
-	user, pass := os.Getenv("ZIMAOS_USERNAME"), os.Getenv("ZIMAOS_PASSWORD")
-	if base == "" || user == "" || pass == "" {
-		log.Fatal("ZIMAOS_URL, ZIMAOS_USERNAME and ZIMAOS_PASSWORD must be set")
-	}
-	c := &client{base: base, user: user, pass: pass, http: &http.Client{Timeout: 15 * time.Second}}
-
+// buildServer registers all tools on a new MCP server.
+func buildServer(c *client) *mcp.Server {
 	s := mcp.NewServer(&mcp.Implementation{Name: "zimaos-mcp", Version: version}, nil)
 	addGet(s, c, "zimaos_system_hardware", "Hardware info (CPU arch, drive model) of the ZimaOS host.", "/v1/sys/hardware", nil)
 	addGet(s, c, "zimaos_system_utilization", "Live utilization: CPU, GPU, memory, network, system disk.", "/v1/sys/utilization", nil)
@@ -131,8 +121,34 @@ func main() {
 	if os.Getenv("ZIMAOS_ALLOW_WRITE") == "1" {
 		addWrites(s, c, writeTimeout(os.Getenv("ZIMAOS_WRITE_TIMEOUT")))
 	}
+	return s
+}
 
-	if err := s.Run(context.Background(), &mcp.StdioTransport{}); err != nil {
+func main() {
+	log.SetOutput(os.Stderr)
+	if exit, err := handleFlags(os.Args[1:], os.Stdout); err != nil {
+		log.Fatal(err)
+	} else if exit {
+		return
+	}
+	base := strings.TrimRight(os.Getenv("ZIMAOS_URL"), "/")
+	user, pass := os.Getenv("ZIMAOS_USERNAME"), os.Getenv("ZIMAOS_PASSWORD")
+	if base == "" || user == "" || pass == "" {
+		log.Fatal("ZIMAOS_URL, ZIMAOS_USERNAME and ZIMAOS_PASSWORD must be set")
+	}
+	c := &client{base: base, user: user, pass: pass, http: &http.Client{Timeout: 15 * time.Second}}
+
+	s := buildServer(c)
+	listen := os.Getenv("ZIMAOS_MCP_LISTEN")
+	if listen == "" {
+		if err := s.Run(context.Background(), &mcp.StdioTransport{}); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
+	defer stop()
+	if err := serveHTTP(ctx, listen, s, os.Getenv("ZIMAOS_MCP_TOKEN")); err != nil {
 		log.Fatal(err)
 	}
 }
