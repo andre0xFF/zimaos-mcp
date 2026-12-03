@@ -5,17 +5,21 @@ package tools
 // in `make test` against a fake ZimaOS only.
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/andre0xFF/zimaos-mcp/internal/compose"
+	"github.com/andre0xFF/zimaos-mcp/internal/zimaos"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -457,5 +461,45 @@ func TestCleanupCanariesOnlyTouchesPresentCanaries(t *testing.T) {
 	assertWrites(t, f.writeLog(), "DELETE "+canaryExits+"?delete_config_folder=true")
 	if len(f.apps) != 1 || f.apps["other"] != "running" {
 		t.Fatalf("apps = %v", f.apps)
+	}
+}
+
+// TestCanaryLogHasNoSecrets: the canary's own log lines and any slog output
+// (write audit, upstream errors) must not carry the token, password or
+// Authorization header.
+func TestCanaryLogHasNoSecrets(t *testing.T) {
+	const pass, token = "canary-pass-XYZZY", "canary-token-PLUGH"
+	f := newFakeBox()
+	f.failPUT = "stop" // exercise the error path too
+	h := f.handler(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v1/users/login" {
+			fmt.Fprintf(rw, `{"data":{"token":{"access_token":%q}}}`, token)
+			return
+		}
+		h(rw, r)
+	}))
+	t.Cleanup(srv.Close)
+	w := &writer{c: zimaos.New(srv.URL, "u", pass, srv.Client()), timeout: 5 * time.Second, pollEvery: time.Millisecond}
+
+	var buf bytes.Buffer
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	t.Cleanup(func() { slog.SetDefault(prev) })
+	logf := func(format string, args ...any) { fmt.Fprintf(&buf, format+"\n", args...) }
+
+	if err := runCanary(context.Background(), w, logf); err == nil {
+		t.Fatal("want stop failure")
+	} else {
+		fmt.Fprintln(&buf, err)
+	}
+	if err := canaryCleanupFunc(w, logf, canaryHealthy)(); err != nil {
+		t.Fatal(err)
+	}
+	out := buf.String()
+	for _, s := range []string{pass, token, "Authorization"} {
+		if strings.Contains(out, s) {
+			t.Errorf("canary output contains %q:\n%s", s, out)
+		}
 	}
 }
