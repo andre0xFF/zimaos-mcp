@@ -38,7 +38,7 @@ ZimaOS changed on purpose, run `make contract-update`, review `git diff internal
 
 - [ ] README connection snippets: start `ZIMAOS_MCP_LISTEN=:8080 ZIMAOS_MCP_TOKEN=t ./zimaos-mcp` against a fake ZimaOS and run
       `claude mcp add --transport http zimaos http://localhost:8080/mcp --header "Authorization: Bearer t"`, then `claude mcp list`.
-- [ ] Stdio snippet: `claude mcp add zimaos -e ZIMAOS_URL=... -- ./zimaos-mcp` (see `smoke.sh`).
+- [ ] Stdio snippet: `claude mcp add zimaos -e ZIMAOS_URL=... -- ./zimaos-mcp` (see `smoke.sh`, `make smoke`).
 - [ ] After `scripts/build_dist.sh`, open `dist/apps/*/docker-compose.yml`: service `x-casaos.envs` present.
 - [ ] Live install through the ZimaOS store (run by the coordinator on zimaos.local).
 - [ ] Live write canary before a release that touches `internal/tools/writes.go` or `internal/zimaos/client.go`, or after a ZimaOS version change: `make canary CONFIRM=zimaos.local` (changes the live box; human-run only).

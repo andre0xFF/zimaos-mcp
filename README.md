@@ -216,11 +216,33 @@ By default the server speaks MCP over stdio. Set `ZIMAOS_MCP_LISTEN` (e.g. `:808
 
 The image runs as a non-root user, listens on `:8080` (`ZIMAOS_MCP_LISTEN`) and has a `/healthz` HEALTHCHECK. Registry: `ghcr.io`, always pushed with a pinned version tag (not only `latest`).
 
-## Smoke test
+## Testing a local change against the live box
 
-    ZIMAOS_URL=... ZIMAOS_USERNAME=... ZIMAOS_PASSWORD=... ./smoke.sh
+Everything here builds and runs **your working tree** on your machine against the box's API; nothing replaces the `zimaos-mcp` app already installed on the box.
 
-Lists the tools and calls each one, printing only byte counts and error flags.
+    make dev-check                           # test, smoke, contract: read-only
+    make dev-check CONFIRM=zimaos.local      # also runs the live canary: changes the box (throwaway app only)
+
+Credentials (`ZIMAOS_URL`, `ZIMAOS_USERNAME`, `ZIMAOS_PASSWORD`) come from the environment or `~/.config/zimaos-mcp/contract.env`.
+
+| You changed | Run | Changes the box? |
+| --- | --- | --- |
+| anything | `make test` | no |
+| read tools or parsers | `make smoke` | no |
+| how the box's API is used | `make contract` | no |
+| write tools, client or policy | `make canary CONFIRM=zimaos.local` | yes, throwaway app only |
+| full end-to-end, as Claude Code uses it | register the local binary (below) | only if you call write tools |
+
+`make smoke` (`smoke.sh`) starts the binary with write, raw-GET, privileged and listen modes forced off, calls every read-only tool that needs no arguments, and exits non-zero on any error or missing response. It prints tool names, byte counts and error flags only.
+
+End-to-end with Claude Code:
+
+    make build
+    claude mcp add zimaos-dev -e ZIMAOS_URL=http://zimaos.local -e ZIMAOS_USERNAME=... -e ZIMAOS_PASSWORD=... -- "$PWD/zimaos-mcp"
+
+Add `-e ZIMAOS_ALLOW_WRITE=1` only when you need write tools, and try those on throwaway apps.
+
+`dev-check` does **not** cover: the MCP layer against the real box (that runs against a fake in `go test -run Stdio ./cmd/zimaos-mcp`), the `zimaos_app_install_store` POST, HTTP mode, the Docker image and the store package.
 
 ## Development
 

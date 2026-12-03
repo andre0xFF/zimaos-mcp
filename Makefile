@@ -2,7 +2,7 @@ IMAGE ?= ghcr.io/andre0xff/zimaos-mcp
 PLATFORMS ?= linux/amd64,linux/arm64
 VERSION ?= $(shell git describe --always --dirty 2>/dev/null || echo dev)
 
-.PHONY: build test cover image image-push canary canary-cleanup contract contract-update
+.PHONY: build test cover image image-push canary canary-cleanup contract contract-update smoke dev-check
 
 # Live write canary (OUTS-200): credentials from the environment or this file.
 CONTRACT_ENV ?= $(HOME)/.config/zimaos-mcp/contract.env
@@ -47,3 +47,16 @@ canary canary-cleanup:
 	@if [ -z "$(CONFIRM)" ]; then echo "usage: make $@ CONFIRM=<host of ZIMAOS_URL> [CANARY_FLAGS=-canary.failure]" >&2; exit 2; fi
 	@set -a; if [ -f "$(CONTRACT_ENV)" ]; then . "$(CONTRACT_ENV)"; fi; set +a; \
 	go test -tags canary -run '^$(if $(filter canary,$@),TestCanary,TestCanaryCleanup)$$' -count=1 -timeout 20m -v ./internal/tools -args -canary.confirm=$(CONFIRM) $(CANARY_FLAGS)
+
+# Read-only smoke test of the local binary against the live box (OUTS-205). Credentials from
+# the environment or $(CONTRACT_ENV), like `contract`.
+smoke: build
+	@$(CONTRACT_LOAD); ./smoke.sh ./zimaos-mcp
+
+# One command to check the working tree against the live box: test, smoke, contract; stops at
+# the first failure. The live canary changes the box, so it runs only when CONFIRM is given.
+dev-check:
+	@$(MAKE) test
+	@$(MAKE) smoke
+	@$(MAKE) contract
+	@if [ -n "$(CONFIRM)" ]; then $(MAKE) canary CONFIRM=$(CONFIRM) CANARY_FLAGS=$(CANARY_FLAGS); else echo "dev-check: read-only (pass CONFIRM=<host> to also run the live canary)"; fi
