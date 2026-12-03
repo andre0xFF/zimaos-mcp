@@ -1,2 +1,4 @@
 zimaos-mcp
 coverage.out
+.cache/
+dist/
