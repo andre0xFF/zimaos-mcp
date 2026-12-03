@@ -1,16 +1,19 @@
-package main
+package tools
 
 import (
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log"
+	"log/slog"
+	"net/http"
 	"net/url"
-	"os"
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/andre0xFF/zimaos-mcp/internal/compose"
+	"github.com/andre0xFF/zimaos-mcp/internal/zimaos"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"gopkg.in/yaml.v3"
@@ -29,7 +32,7 @@ func validName(n string) error {
 
 // writer holds what the write tools need; pollEvery is overridable for tests.
 type writer struct {
-	c         *client
+	c         *zimaos.Client
 	timeout   time.Duration
 	pollEvery time.Duration
 	// allowPrivileged disables checkCompose for zimaos_app_install_compose.
@@ -40,8 +43,9 @@ type writer struct {
 // call install directly and are exempt.
 func (w *writer) installCompose(ctx context.Context, composeYAML []byte, progress func(string)) (*mcp.CallToolResult, any, error) {
 	if !w.allowPrivileged {
-		if v := checkCompose(composeYAML); len(v) > 0 {
-			return fail(fmt.Errorf("compose rejected by safety policy: %s; %s", strings.Join(v, "; "), bypassHint))
+		if v := compose.Check(composeYAML); len(v) > 0 {
+			slog.Warn("compose rejected by safety policy", "violations", len(v))
+			return fail(fmt.Errorf("compose rejected by safety policy: %s; %s", strings.Join(v, "; "), compose.BypassHint))
 		}
 	}
 	return w.install(ctx, composeYAML, progress)
@@ -49,48 +53,98 @@ func (w *writer) installCompose(ctx context.Context, composeYAML []byte, progres
 
 // appStatus returns the appgrid status of the named app ("" if absent).
 func (w *writer) appStatus(ctx context.Context, name string) (string, error) {
-	raw, err := w.c.get(ctx, appgridPath)
+	raw, err := w.c.Get(ctx, appgridPath)
 	if err != nil {
 		return "", err
 	}
-	var env struct {
-		Data []struct {
-			Name   string `json:"name"`
-			Status string `json:"status"`
-		} `json:"data"`
-	}
+	var env map[string]any
 	if err := json.Unmarshal(raw, &env); err != nil {
 		return "", err
 	}
-	for _, a := range env.Data {
-		if a.Name == name {
-			return a.Status, nil
-		}
+	items, ok := env["data"].([]any)
+	if !ok {
+		return "", fmt.Errorf("unexpected appgrid shape: data is missing or not an array; top-level keys [%s]", topKeys(env))
 	}
-	return "", nil
+	// Check every item so a renamed field is never mistaken for "app absent".
+	status := ""
+	for _, it := range items {
+		m, _ := it.(map[string]any)
+		n, ok := m["name"].(string)
+		if !ok {
+			return "", fmt.Errorf("unexpected appgrid shape: item keys [%s]", topKeys(m))
+		}
+		if n != name {
+			continue
+		}
+		st, ok := m["status"].(string)
+		if !ok {
+			return "", fmt.Errorf("unexpected appgrid shape: item keys [%s]", topKeys(m))
+		}
+		status = st
+	}
+	return status, nil
 }
 
-// poll waits until done(status) holds or the timeout passes; returns the last status seen.
-// progress, if non-nil, is called with a message after every poll.
-func (w *writer) poll(ctx context.Context, name string, progress func(string), done func(status string) bool) (string, bool, error) {
+// pollResult is what a classifier makes of one status reading.
+type pollResult int
+
+const (
+	pollWait pollResult = iota
+	pollDone
+	pollFailed
+)
+
+// failConfirm is how many pollFailed readings in a row poll needs before it gives up,
+// so one bad reading during a container restart does not fail an install.
+const failConfirm = 3
+
+// installFailedStatuses are appgrid statuses that mean an install failed. Unknown
+// statuses keep waiting, so a missing entry only costs speed. "exited" counts as failed
+// only because poll requires failConfirm consecutive readings; a transient "exited"
+// during a restart resets the count. Confirm the live vocabulary when possible (OUTS-189).
+var installFailedStatuses = map[string]bool{"error": true, "failed": true, "dead": true, "exited": true}
+
+// doneWhen adapts a done predicate to a classifier that never fails.
+func doneWhen(done func(string) bool) func(string) pollResult {
+	return func(s string) pollResult {
+		if done(s) {
+			return pollDone
+		}
+		return pollWait
+	}
+}
+
+// poll reads the app status until classify returns pollDone (at once), pollFailed
+// (failConfirm times in a row) or the timeout passes (pollWait). It returns the last
+// status seen. progress, if non-nil, is called with a message after every poll.
+func (w *writer) poll(ctx context.Context, name string, progress func(string), classify func(status string) pollResult) (string, pollResult, error) {
 	deadline := time.Now().Add(w.timeout)
+	fails := 0
 	for {
 		st, err := w.appStatus(ctx, name)
 		if err != nil {
-			return st, false, err
+			return st, pollWait, err
 		}
 		if progress != nil {
 			progress(fmt.Sprintf("app %q status: %q", name, st))
 		}
-		if done(st) {
-			return st, true, nil
+		switch classify(st) {
+		case pollDone:
+			return st, pollDone, nil
+		case pollFailed:
+			if fails++; fails >= failConfirm {
+				return st, pollFailed, nil
+			}
+		default:
+			fails = 0
 		}
 		if time.Now().After(deadline) {
-			return st, false, nil
+			slog.Warn("timed out waiting for app state", "app", name, "last_status", st, "timeout", w.timeout.String())
+			return st, pollWait, nil
 		}
 		select {
 		case <-ctx.Done():
-			return st, false, ctx.Err()
+			return st, pollWait, ctx.Err()
 		case <-time.After(w.pollEvery):
 		}
 	}
@@ -111,14 +165,37 @@ func (w *writer) install(ctx context.Context, composeYAML []byte, progress func(
 	} else if cur != "" {
 		return fail(fmt.Errorf("app %q already installed (status %s); remove it first", doc.Name, cur))
 	}
-	if _, err := w.c.do(ctx, "POST", "/v2/app_management/compose", composeYAML, "application/yaml", ""); err != nil {
+	slog.Info("write: installing app", "app", doc.Name)
+	if _, err := w.c.Do(ctx, http.MethodPost, "/v2/app_management/compose", composeYAML, "application/yaml", ""); err != nil {
 		return fail(err)
 	}
-	st, ok, err := w.poll(ctx, doc.Name, progress, func(s string) bool { return s == "running" })
+	seen, last := false, ""
+	st, res, err := w.poll(ctx, doc.Name, progress, func(s string) pollResult {
+		switch {
+		case s == "running":
+			return pollDone
+		case s == "" && seen:
+			return pollFailed // listed, then gone: ZimaOS rolled it back
+		case s == "":
+			return pollWait
+		}
+		seen, last = true, s
+		if installFailedStatuses[s] {
+			return pollFailed
+		}
+		return pollWait
+	})
 	if err != nil {
 		return fail(err)
 	}
-	if !ok {
+	switch {
+	case res == pollFailed && st == "":
+		return fail(fmt.Errorf("install of %q failed: app was listed (last status %q) then disappeared from appgrid; ZimaOS likely rolled it back", doc.Name, last))
+	case res == pollFailed:
+		return fail(fmt.Errorf("install of %q failed: status %q on %d consecutive checks; inspect with zimaos_apps and remove with zimaos_app_remove before retrying", doc.Name, st, failConfirm))
+	case res == pollWait && !seen:
+		return text(fmt.Sprintf("install of %q not yet listed in appgrid after %s; check zimaos_apps — do not resubmit", doc.Name, w.timeout)), nil, nil
+	case res == pollWait:
 		return text(fmt.Sprintf("install of %q still in progress after %s (last status %q); check zimaos_apps — do not resubmit", doc.Name, w.timeout, st)), nil, nil
 	}
 	return text(fmt.Sprintf("app %q status: %s", doc.Name, st)), nil, nil
@@ -184,7 +261,7 @@ func (w *writer) installStore(ctx context.Context, id string, progress func(stri
 	if id == "" {
 		return fail(errors.New("store_app_id is required"))
 	}
-	raw, err := w.c.do(ctx, "GET", "/v2/app_management/apps/"+url.PathEscape(id)+"/compose", nil, "", "application/yaml")
+	raw, err := w.c.Do(ctx, http.MethodGet, "/v2/app_management/apps/"+url.PathEscape(id)+"/compose", nil, "", "application/yaml")
 	if err != nil {
 		return fail(err)
 	}
@@ -203,11 +280,13 @@ func (w *writer) remove(ctx context.Context, name string, deleteData bool, progr
 	if err := validName(name); err != nil {
 		return fail(err)
 	}
+	slog.Info("write: removing app", "app", name, "delete_data", deleteData)
 	p := fmt.Sprintf("/v2/app_management/compose/%s?delete_config_folder=%t", name, deleteData)
-	if _, err := w.c.do(ctx, "DELETE", p, nil, "", ""); err != nil {
+	if _, err := w.c.Do(ctx, http.MethodDelete, p, nil, "", ""); err != nil {
 		return fail(err)
 	}
-	st, ok, err := w.poll(ctx, name, progress, func(s string) bool { return s == "" })
+	st, res, err := w.poll(ctx, name, progress, doneWhen(func(s string) bool { return s == "" }))
+	ok := res == pollDone
 	if err != nil {
 		return fail(err)
 	}
@@ -238,11 +317,13 @@ func (w *writer) control(ctx context.Context, name, action string, progress func
 	if cur == "" {
 		return fail(fmt.Errorf("app %q is not installed", name))
 	}
+	slog.Info("write: controlling app", "app", name, "action", action, "from_status", cur)
 	body, _ := json.Marshal(action)
-	if _, err := w.c.do(ctx, "PUT", "/v2/app_management/compose/"+name+"/status", body, "application/json", ""); err != nil {
+	if _, err := w.c.Do(ctx, http.MethodPut, "/v2/app_management/compose/"+name+"/status", body, "application/json", ""); err != nil {
 		return fail(err)
 	}
-	st, ok, err := w.poll(ctx, name, progress, done)
+	st, res, err := w.poll(ctx, name, progress, doneWhen(done))
+	ok := res == pollDone
 	if err != nil {
 		return fail(err)
 	}
@@ -285,43 +366,45 @@ func progressFn(ctx context.Context, req *mcp.CallToolRequest) func(string) {
 	}
 }
 
-// writeTimeout parses ZIMAOS_WRITE_TIMEOUT (a Go duration); invalid or non-positive values fall back to the default.
-func writeTimeout(raw string) time.Duration {
-	const def = 120 * time.Second
+// DefaultWriteTimeout is how long write tools wait for an app to settle.
+const DefaultWriteTimeout = 120 * time.Second
+
+// ParseWriteTimeout parses ZIMAOS_WRITE_TIMEOUT (a Go duration); invalid or
+// non-positive values fall back to DefaultWriteTimeout with a warning.
+func ParseWriteTimeout(raw string) time.Duration {
 	if raw == "" {
-		return def
+		return DefaultWriteTimeout
 	}
 	d, err := time.ParseDuration(raw)
 	if err != nil || d <= 0 {
-		log.Printf("warning: invalid ZIMAOS_WRITE_TIMEOUT %q; using %s", raw, def)
-		return def
+		slog.Warn("invalid ZIMAOS_WRITE_TIMEOUT; using default", "value", raw, "default", DefaultWriteTimeout.String())
+		return DefaultWriteTimeout
 	}
 	return d
 }
 
-// addWrites registers the opt-in write tools; call only when ZIMAOS_ALLOW_WRITE=1.
-func addWrites(s *mcp.Server, c *client, timeout time.Duration) {
-	addWritesPoll(s, c, timeout, 2*time.Second)
+// addWrites registers the opt-in write tools; call only when writes are enabled.
+func addWrites(s *mcp.Server, c *zimaos.Client, timeout time.Duration, allowPrivileged bool) {
+	registerWrites(s, &writer{c: c, timeout: timeout, pollEvery: 2 * time.Second, allowPrivileged: allowPrivileged})
 }
 
-func addWritesPoll(s *mcp.Server, c *client, timeout, every time.Duration) {
-	w := &writer{c: c, timeout: timeout, pollEvery: every, allowPrivileged: os.Getenv("ZIMAOS_ALLOW_PRIVILEGED") == "1"}
-	f := boolPtr(false)
+func registerWrites(s *mcp.Server, w *writer) {
+	f := new(false)
 	mcp.AddTool(s, &mcp.Tool{Name: "zimaos_app_install_compose",
-		Description: "Install an app from compose YAML, then wait until it is running. Fails if the name already exists. Rejects privileged containers, host pid/ipc, cap_add, devices, volumes_from and sensitive bind mounts (/, /etc, /root, /boot, docker.sock). On timeout the install is still in progress: check zimaos_apps, do not resubmit.",
+		Description: "Install an app from compose YAML, then wait until it is running. Fails if the name already exists. Rejects privileged containers, host pid/ipc/uts/cgroup/userns_mode, cap_add, devices, volumes_from, any security_opt except no-new-privileges, and bind mounts of protected host trees (/etc, /root, /boot, /proc, /sys, /dev, /run, /var/run, /var/lib/docker, /var/lib/containerd, /usr, /bin, /sbin, /lib, /lib64), their parents (/, /var), ~ and ../ paths; time-zone files are allowed. Returns an error if ZimaOS reports a failed status or the app disappears. On timeout the install is still in progress: check zimaos_apps, do not resubmit.",
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: f}},
 		func(ctx context.Context, req *mcp.CallToolRequest, a installComposeArgs) (*mcp.CallToolResult, any, error) {
 			return w.installCompose(ctx, []byte(a.YAML), progressFn(ctx, req))
 		})
 	mcp.AddTool(s, &mcp.Tool{Name: "zimaos_app_install_store",
-		Description: "Install an app from the ZimaOS app store by store_app_id, then wait until it is running. Fails if the name already exists. On timeout the install is still in progress: check zimaos_apps, do not resubmit.",
+		Description: "Install an app from the ZimaOS app store by store_app_id, then wait until it is running. Fails if the name already exists. Returns an error if ZimaOS reports a failed status or the app disappears. On timeout the install is still in progress: check zimaos_apps, do not resubmit.",
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: f}},
 		func(ctx context.Context, req *mcp.CallToolRequest, a installStoreArgs) (*mcp.CallToolResult, any, error) {
 			return w.installStore(ctx, a.StoreAppID, progressFn(ctx, req))
 		})
 	mcp.AddTool(s, &mcp.Tool{Name: "zimaos_app_remove",
 		Description: "Remove an installed app, optionally deleting its data folder, and wait until it is gone. On timeout the removal is still in progress: check zimaos_apps, do not resubmit.",
-		Annotations: &mcp.ToolAnnotations{DestructiveHint: boolPtr(true), IdempotentHint: true}},
+		Annotations: &mcp.ToolAnnotations{DestructiveHint: new(true), IdempotentHint: true}},
 		func(ctx context.Context, req *mcp.CallToolRequest, a removeArgs) (*mcp.CallToolResult, any, error) {
 			return w.remove(ctx, a.Name, a.DeleteData, progressFn(ctx, req))
 		})
@@ -333,4 +416,4 @@ func addWritesPoll(s *mcp.Server, c *client, timeout, every time.Duration) {
 		})
 }
 
-func boolPtr(b bool) *bool { return &b }
+//go:fix inline

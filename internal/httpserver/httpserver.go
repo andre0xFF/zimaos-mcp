@@ -1,10 +1,11 @@
-package main
+// Package httpserver serves an MCP server over streamable HTTP with a /healthz probe.
+package httpserver
 
 import (
 	"context"
 	"crypto/subtle"
 	"errors"
-	"log"
+	"log/slog"
 	"net"
 	"net/http"
 	"strings"
@@ -45,8 +46,8 @@ func newUnconfiguredHandler(missing []string) http.Handler {
 	return mux
 }
 
-// serveUnconfigured serves newUnconfiguredHandler on addr until ctx is cancelled.
-func serveUnconfigured(ctx context.Context, addr string, missing []string) error {
+// ServeUnconfigured serves newUnconfiguredHandler on addr until ctx is cancelled.
+func ServeUnconfigured(ctx context.Context, addr string, missing []string) error {
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {
 		return err
@@ -59,6 +60,7 @@ func requireBearer(token string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		got, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 		if !ok || subtle.ConstantTimeCompare([]byte(got), want) != 1 {
+			slog.Warn("rejected /mcp request: bad or missing bearer token", "remote", r.RemoteAddr)
 			w.Header().Set("WWW-Authenticate", "Bearer")
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
@@ -80,10 +82,10 @@ func isLoopbackAddr(addr string) bool {
 	return ip != nil && ip.IsLoopback()
 }
 
-// serveHTTP listens on addr until ctx is cancelled, then shuts down gracefully.
-func serveHTTP(ctx context.Context, addr string, s *mcp.Server, token string) error {
+// Serve listens on addr until ctx is cancelled, then shuts down gracefully.
+func Serve(ctx context.Context, addr string, s *mcp.Server, token string) error {
 	if token == "" && !isLoopbackAddr(addr) {
-		log.Printf("WARNING: listening on %s without ZIMAOS_MCP_TOKEN: anyone who can reach this port can use the server. Set ZIMAOS_MCP_TOKEN.", addr)
+		slog.Warn("listening without ZIMAOS_MCP_TOKEN: anyone who can reach this port can use the server; set ZIMAOS_MCP_TOKEN", "addr", addr)
 	}
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {
@@ -96,7 +98,7 @@ func serveListener(ctx context.Context, ln net.Listener, h http.Handler) error {
 	srv := &http.Server{Handler: h, ReadHeaderTimeout: 10 * time.Second}
 	errc := make(chan error, 1)
 	go func() { errc <- srv.Serve(ln) }()
-	log.Printf("serving MCP over HTTP on %s", ln.Addr())
+	slog.Info("serving MCP over HTTP", "addr", ln.Addr().String())
 	select {
 	case err := <-errc:
 		return err
@@ -107,7 +109,7 @@ func serveListener(ctx context.Context, ln net.Listener, h http.Handler) error {
 	if err := srv.Shutdown(sctx); err != nil {
 		// Long-lived MCP SSE streams can outlive the grace period; drop them
 		// so SIGTERM still ends in a clean exit instead of log.Fatal.
-		log.Printf("graceful shutdown incomplete (%v); closing remaining connections", err)
+		slog.Warn("graceful shutdown incomplete; closing remaining connections", "error", err)
 		srv.Close()
 	}
 	if err := <-errc; !errors.Is(err, http.ErrServerClosed) {
