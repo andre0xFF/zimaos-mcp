@@ -1,0 +1,50 @@
+{
+  "data": {
+    "cpu": {
+      "model": "string",
+      "num": "number",
+      "percent": "number",
+      "power": {
+        "timestamp": "string",
+        "value": "string"
+      },
+      "temperature": "number"
+    },
+    "gpu": [
+      "unknown"
+    ],
+    "mem": {
+      "available": "number",
+      "free": "number",
+      "total": "number",
+      "used": "number",
+      "usedPercent": "number"
+    },
+    "net": [
+      {
+        "bytesRecv": "number",
+        "bytesSent": "number",
+        "dropin": "number",
+        "dropout": "number",
+        "errin": "number",
+        "errout": "number",
+        "fifoin": "number",
+        "fifoout": "number",
+        "name": "string",
+        "packetsRecv": "number",
+        "packetsSent": "number",
+        "state": "string",
+        "time": "number"
+      }
+    ],
+    "sys_disk": {
+      "avail": "number",
+      "health": "bool",
+      "size": "number",
+      "used": "number"
+    },
+    "sys_usb": {}
+  },
+  "message": "string",
+  "success": "number"
+}
