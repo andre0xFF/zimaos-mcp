@@ -122,8 +122,10 @@ func storeCompose(raw []byte) ([]byte, error) {
 	return raw, nil
 }
 
-// stripNetworks removes the top-level networks block from compose YAML.
-func stripNetworks(in []byte) ([]byte, error) {
+// normalizeNetworks keeps the top-level networks block and all service references,
+// rewriting only the boolean forms of `external` that the installer rejects:
+// false is dropped, true becomes {name: <network name or key>}.
+func normalizeNetworks(in []byte) ([]byte, error) {
 	var m map[string]any
 	if err := yaml.Unmarshal(in, &m); err != nil {
 		return nil, err
@@ -131,7 +133,25 @@ func stripNetworks(in []byte) ([]byte, error) {
 	if m == nil {
 		return nil, errors.New("empty compose")
 	}
-	delete(m, "networks")
+	nets, _ := m["networks"].(map[string]any)
+	for key, v := range nets {
+		n, ok := v.(map[string]any)
+		if !ok {
+			continue
+		}
+		switch ext := n["external"].(type) {
+		case bool:
+			if !ext {
+				delete(n, "external")
+				break
+			}
+			name := key
+			if s, ok := n["name"].(string); ok && s != "" {
+				name = s
+			}
+			n["external"] = map[string]any{"name": name}
+		}
+	}
 	return yaml.Marshal(m)
 }
 
@@ -139,7 +159,7 @@ func (w *writer) installStore(ctx context.Context, id string) (*mcp.CallToolResu
 	if id == "" {
 		return fail(errors.New("store_app_id is required"))
 	}
-	raw, err := w.c.get(ctx, "/v2/app_management/apps/"+url.PathEscape(id)+"/compose")
+	raw, err := w.c.do(ctx, "GET", "/v2/app_management/apps/"+url.PathEscape(id)+"/compose", nil, "", "application/yaml")
 	if err != nil {
 		return fail(err)
 	}
@@ -147,7 +167,7 @@ func (w *writer) installStore(ctx context.Context, id string) (*mcp.CallToolResu
 	if err != nil {
 		return fail(err)
 	}
-	y, err = stripNetworks(y)
+	y, err = normalizeNetworks(y)
 	if err != nil {
 		return fail(fmt.Errorf("store compose: %w", err))
 	}

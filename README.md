@@ -25,7 +25,7 @@ a timeout is returned as an error with the last status seen.
 | Tool | Endpoint |
 |---|---|
 | `zimaos_app_install_compose(yaml)` | `POST /v2/app_management/compose`; app name is the YAML's top-level `name:`; polls until `running` |
-| `zimaos_app_install_store(store_app_id)` | `GET /v2/app_management/apps/{id}/compose`, strips `networks`, posts it, polls until `running` |
+| `zimaos_app_install_store(store_app_id)` | `GET /v2/app_management/apps/{id}/compose`, fetched as YAML (`Accept: application/yaml`), `networks.*.external` bools normalised, posts it, polls until `running` |
 | `zimaos_app_remove(name, delete_data)` | `DELETE /v2/app_management/compose/{name}?delete_config_folder=<delete_data>`; polls until the app is gone (destructive) |
 
 App names must match `^[a-z0-9][a-z0-9_-]*$` (validated before any request). Start/stop is not supported.
