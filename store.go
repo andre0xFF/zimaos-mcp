@@ -70,6 +70,47 @@ func topKeys(m map[string]any) string {
 	return strings.Join(keys, ", ")
 }
 
+// storeID extracts a store app id from a plain string or an object carrying
+// store_app_id, id or name.
+func storeID(v any) string {
+	switch t := v.(type) {
+	case string:
+		return t
+	case map[string]any:
+		for _, k := range []string{"store_app_id", "id", "name"} {
+			if s, ok := t[k].(string); ok && s != "" {
+				return s
+			}
+		}
+	}
+	return ""
+}
+
+// storeEntries normalises data.list, which older CasaOS returns as an object
+// keyed by store_app_id and live ZimaOS returns as an array of app objects.
+func storeEntries(v any) (map[string]map[string]any, error) {
+	out := map[string]map[string]any{}
+	switch t := v.(type) {
+	case map[string]any:
+		for id, x := range t {
+			m, _ := x.(map[string]any)
+			out[id] = m
+		}
+	case []any:
+		for i, x := range t {
+			m, ok := x.(map[string]any)
+			id := storeID(x)
+			if !ok || id == "" {
+				return nil, fmt.Errorf("data.list[%d] has no store_app_id", i)
+			}
+			out[id] = m
+		}
+	default:
+		return nil, fmt.Errorf("expected data.list array or object")
+	}
+	return out, nil
+}
+
 // storeApps turns a /v2/app_management/apps response into a filtered,
 // sorted, capped result. An unexpected shape is an error, never an empty list.
 func storeApps(raw []byte, query string) (*mcp.CallToolResult, any, error) {
@@ -81,22 +122,21 @@ func storeApps(raw []byte, query string) (*mcp.CallToolResult, any, error) {
 	if !ok {
 		return fail(fmt.Errorf("unexpected store response: top-level keys [%s], expected data object", topKeys(env)))
 	}
-	list, ok := d["list"].(map[string]any)
-	if !ok {
-		return fail(fmt.Errorf("unexpected store response: data keys [%s], expected data.list object", topKeys(d)))
+	list, err := storeEntries(d["list"])
+	if err != nil {
+		return fail(fmt.Errorf("unexpected store response: data keys [%s], %v", topKeys(d), err))
 	}
 	installed := map[string]bool{}
 	if arr, ok := d["installed"].([]any); ok {
 		for _, x := range arr {
-			if s, ok := x.(string); ok {
-				installed[s] = true
+			if id := storeID(x); id != "" {
+				installed[id] = true
 			}
 		}
 	}
 	q := strings.ToLower(strings.TrimSpace(query))
 	apps := []storeApp{}
-	for id, v := range list {
-		m, _ := v.(map[string]any)
+	for id, m := range list {
 		a := storeApp{StoreAppID: id, Title: localized(m["title"]), Category: scalar(m["category"]),
 			Tagline: localized(m["tagline"]), Port: scalar(m["port_map"]), Installed: installed[id]}
 		if q == "" || strings.Contains(strings.ToLower(id+"\n"+a.Title+"\n"+a.Tagline), q) {
