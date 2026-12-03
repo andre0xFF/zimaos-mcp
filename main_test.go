@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -203,5 +205,59 @@ func TestVersionHardError(t *testing.T) {
 	r, _, _ := probeVersion(context.Background(), c)
 	if !r.IsError {
 		t.Fatal("expected error")
+	}
+}
+
+func TestDataCompact(t *testing.T) {
+	r, _, _ := data([]byte(`{"data":{"a":[1,2],"b":"x"}}`), nil)
+	got := resultText(t, r)
+	if strings.ContainsAny(got, "\n ") || !json.Valid([]byte(got)) {
+		t.Fatalf("not compact valid JSON: %q", got)
+	}
+}
+
+func TestDataMissing(t *testing.T) {
+	for _, in := range []string{`{}`, `{"message":"x"}`} {
+		r, _, _ := data([]byte(in), nil)
+		if !r.IsError {
+			t.Fatalf("%s: expected IsError", in)
+		}
+	}
+	if r, _, _ := data([]byte(`{"data":null}`), nil); r.IsError {
+		t.Fatal("explicit null data is not an error")
+	}
+}
+
+func TestVersionPlainText(t *testing.T) {
+	c, srv := newClient(versionServer(map[string]string{"/v1/sys/version/current": "v0.4.8\n"}))
+	defer srv.Close()
+	r, _, _ := probeVersion(context.Background(), c)
+	if r.IsError || resultText(t, r) != "v0.4.8" {
+		t.Fatalf("got %q", resultText(t, r))
+	}
+}
+
+func TestHandleFlagsVersion(t *testing.T) {
+	var b strings.Builder
+	exit, err := handleFlags([]string{"-version"}, &b)
+	if !exit || err != nil || b.String() != version+"\n" {
+		t.Fatalf("exit=%v err=%v out=%q", exit, err, b.String())
+	}
+	if exit, _ := handleFlags(nil, &b); exit {
+		t.Fatal("no flags should not exit")
+	}
+	if _, err := handleFlags([]string{"-bogus"}, &b); err == nil {
+		t.Fatal("expected error for unknown flag")
+	}
+}
+
+func TestBuildInjectsVersion(t *testing.T) {
+	bin := filepath.Join(t.TempDir(), "zimaos-mcp")
+	if out, err := exec.Command("go", "build", "-ldflags", "-X main.version=1.2.3-test", "-o", bin, ".").CombinedOutput(); err != nil {
+		t.Fatalf("build: %v\n%s", err, out)
+	}
+	out, err := exec.Command(bin, "-version").Output() // no ZIMAOS_* env needed
+	if err != nil || strings.TrimSpace(string(out)) != "1.2.3-test" {
+		t.Fatalf("err=%v out=%q", err, out)
 	}
 }
