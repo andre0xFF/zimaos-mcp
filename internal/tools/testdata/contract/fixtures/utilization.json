@@ -1,0 +1,63 @@
+{
+  "data": {
+    "cpu": {
+      "model": "s342",
+      "num": 0,
+      "percent": 0,
+      "power": {
+        "timestamp": "s343",
+        "value": "s344"
+      },
+      "temperature": 0
+    },
+    "gpu": [],
+    "mem": {
+      "available": 0,
+      "free": 0,
+      "total": 0,
+      "used": 0,
+      "usedPercent": 0
+    },
+    "net": [
+      {
+        "bytesRecv": 0,
+        "bytesSent": 0,
+        "dropin": 0,
+        "dropout": 0,
+        "errin": 0,
+        "errout": 0,
+        "fifoin": 0,
+        "fifoout": 0,
+        "name": "s339",
+        "packetsRecv": 0,
+        "packetsSent": 0,
+        "state": "s338",
+        "time": 0
+      },
+      {
+        "bytesRecv": 0,
+        "bytesSent": 0,
+        "dropin": 0,
+        "dropout": 0,
+        "errin": 0,
+        "errout": 0,
+        "fifoin": 0,
+        "fifoout": 0,
+        "name": "s341",
+        "packetsRecv": 0,
+        "packetsSent": 0,
+        "state": "s340",
+        "time": 0
+      }
+    ],
+    "sys_disk": {
+      "avail": 0,
+      "health": true,
+      "size": 0,
+      "used": 0
+    },
+    "sys_usb": {}
+  },
+  "message": "s336",
+  "success": 0
+}
