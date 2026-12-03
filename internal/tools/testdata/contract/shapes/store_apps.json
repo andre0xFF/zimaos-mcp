@@ -1,0 +1,51 @@
+{
+  "data": {
+    "installed": [
+      "string"
+    ],
+    "list": [
+      {
+        "apps": {
+          "*": {
+            "devices": "null",
+            "envs": "array|null|array|array|array|array|array|array|array|array|array|array|array|array|array|array|array|array|array|array|array|array|array|array",
+            "image": "string",
+            "ports": "array|null|array|array",
+            "volumes": "array|null"
+          }
+        },
+        "architectures": [
+          "string"
+        ],
+        "author": "string",
+        "category": "string",
+        "description": "null|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object",
+        "developer": "string",
+        "hostname": "string",
+        "icon": "string",
+        "index": "string",
+        "main": "string",
+        "port_map": "string",
+        "release_note": "string",
+        "scheme": "string",
+        "screenshot_link": "array|null",
+        "store_app_id": "string",
+        "tagline": "null|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object|object",
+        "thumbnail": "string",
+        "tips": {
+          "before_install": "null|object"
+        },
+        "title": {
+          "*": "string"
+        },
+        "version": "string"
+      }
+    ],
+    "sort": {
+      "current_page": "number",
+      "sort_type": "string",
+      "total_count": "number",
+      "total_page": "number"
+    }
+  }
+}

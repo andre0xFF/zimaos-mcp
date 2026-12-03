@@ -1,0 +1,119 @@
+name: s169
+networks:
+    default:
+        name: s327
+services:
+    jellyfin:
+        container_name: s169
+        deploy:
+            resources:
+                reservations:
+                    memory: s321
+        devices:
+            - s311
+            - s312
+            - s313
+            - s314
+            - s315
+            - s316
+        environment:
+            PGID: ""
+            PUID: ""
+            TZ: ""
+        image: s192
+        labels:
+            icon: s166
+        network_mode: s317
+        ports:
+            - protocol: s323
+              published: s322
+              target: 0
+            - protocol: s323
+              published: s324
+              target: 0
+            - protocol: s323
+              published: s179
+              target: 0
+            - protocol: s323
+              published: s325
+              target: 0
+        restart: s326
+        volumes:
+            - source: s319
+              target: s146
+              type: s318
+            - source: s320
+              target: s184
+              type: s318
+            - source: s186
+              target: s186
+              type: s318
+        x-casaos:
+            envs:
+                - container: s147
+                  description:
+                    en_US: s148
+                - container: s149
+                  description:
+                    en_US: s188
+                - container: s151
+                  description:
+                    en_US: s189
+                - container: s190
+                  description:
+                    en_US: s191
+            ports:
+                - container: s175
+                  description:
+                    en_US: s176
+                - container: s177
+                  description:
+                    en_US: s178
+                - container: s179
+                  description:
+                    en_US: s180
+                - container: s181
+                  description:
+                    en_US: s182
+            volumes:
+                - container: s146
+                  description:
+                    en_US: s183
+                - container: s184
+                  description:
+                    en_US: s185
+                - container: s186
+                  description:
+                    en_US: s187
+x-casaos:
+    architectures:
+        - s153
+        - s154
+    author: s159
+    category: s333
+    description:
+        en_US: s168
+    developer: s165
+    docs: s328
+    icon: s166
+    id: s330
+    index: s46
+    main: s169
+    port_map: s322
+    release_notes:
+        en_US: s167
+    repo: s331
+    screenshot_link:
+        - s170
+        - s171
+        - s172
+    support: s329
+    tagline:
+        en_US: s335
+    thumbnail: s173
+    tips: {}
+    title:
+        en_US: s165
+    update_at: s332
+    version: s174
+    website: s334
