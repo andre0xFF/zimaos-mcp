@@ -339,13 +339,16 @@ func TestWriteToolsRegistration(t *testing.T) {
 		t.Fatal("write tools registered without opt-in")
 	}
 	got := toolNames(t, func(s *mcp.Server) { addWrites(s, c, time.Second) })
-	for _, n := range []string{"zimaos_app_install_compose", "zimaos_app_install_store", "zimaos_app_remove"} {
+	for _, n := range []string{"zimaos_app_install_compose", "zimaos_app_install_store", "zimaos_app_remove", "zimaos_app_control"} {
 		if got[n] == nil {
 			t.Errorf("%s missing", n)
 		}
 	}
 	if d := got["zimaos_app_remove"].Annotations.DestructiveHint; d == nil || !*d {
 		t.Error("remove must be destructive")
+	}
+	if a := got["zimaos_app_control"].Annotations; a.DestructiveHint == nil || *a.DestructiveHint || !a.IdempotentHint {
+		t.Error("control must be non-destructive and idempotent")
 	}
 }
 
@@ -357,5 +360,94 @@ func TestStoreComposeUnwrapsComposeKey(t *testing.T) {
 	}
 	if !strings.Contains(string(y), "name: memos") || strings.Contains(string(y), "x-casaos") {
 		t.Fatalf("unexpected: %s", y)
+	}
+}
+
+func controlServer(t *testing.T, statuses []string, puts *[]string, reqs *int32) http.HandlerFunc {
+	var polls int32
+	return authed(func(rw http.ResponseWriter, r *http.Request) {
+		atomic.AddInt32(reqs, 1)
+		if r.Method == "PUT" {
+			b, _ := io.ReadAll(r.Body)
+			if r.URL.Path != "/v2/app_management/compose/my-app/status" || r.Header.Get("Content-Type") != "application/json" {
+				t.Errorf("bad PUT %s %s", r.URL.Path, r.Header.Get("Content-Type"))
+			}
+			*puts = append(*puts, string(b))
+			rw.Write([]byte(`{}`))
+			return
+		}
+		i := int(atomic.AddInt32(&polls, 1)) - 1
+		if i >= len(statuses) {
+			i = len(statuses) - 1
+		}
+		if statuses[i] == "-" {
+			rw.Write([]byte(`{"data":[]}`))
+			return
+		}
+		rw.Write([]byte(`{"data":[{"name":"my-app","status":"` + statuses[i] + `"}]}`))
+	})
+}
+
+func TestControlSendsJSONStringBody(t *testing.T) {
+	for action, seq := range map[string][]string{
+		"start":   {"exited", "exited", "running"},
+		"restart": {"running", "restarting", "running"},
+		"stop":    {"running", "running", "exited"},
+	} {
+		var puts []string
+		var reqs int32
+		w, closeFn := newWriter(controlServer(t, seq, &puts, &reqs), 5*time.Second)
+		res, _, _ := w.control(context.Background(), "my-app", action, nil)
+		closeFn()
+		if res.IsError || len(puts) != 1 || puts[0] != `"`+action+`"` {
+			t.Fatalf("%s: %v %v", action, resultText(t, res), puts)
+		}
+	}
+}
+
+func TestControlStopWaitsForNotRunning(t *testing.T) {
+	var puts []string
+	var reqs int32
+	w, closeFn := newWriter(controlServer(t, []string{"running", "running", "exited"}, &puts, &reqs), 5*time.Second)
+	defer closeFn()
+	res, _, _ := w.control(context.Background(), "my-app", "stop", nil)
+	if !strings.Contains(resultText(t, res), "exited") {
+		t.Fatalf("got %s", resultText(t, res))
+	}
+}
+
+func TestControlRejectsBeforeHTTP(t *testing.T) {
+	var puts []string
+	var reqs int32
+	w, closeFn := newWriter(controlServer(t, []string{"running"}, &puts, &reqs), time.Second)
+	defer closeFn()
+	for _, c := range [][2]string{{"my-app", "pause"}, {"my-app", ""}, {"../x", "start"}} {
+		if res, _, _ := w.control(context.Background(), c[0], c[1], nil); !res.IsError {
+			t.Errorf("%v accepted", c)
+		}
+	}
+	if reqs != 0 {
+		t.Fatalf("%d requests", reqs)
+	}
+}
+
+func TestControlMissingAppNoPut(t *testing.T) {
+	var puts []string
+	var reqs int32
+	w, closeFn := newWriter(controlServer(t, []string{"-"}, &puts, &reqs), time.Second)
+	defer closeFn()
+	if res, _, _ := w.control(context.Background(), "my-app", "start", nil); !res.IsError || len(puts) != 0 {
+		t.Fatalf("expected error without PUT, puts=%v", puts)
+	}
+}
+
+func TestControlTimeoutInProgress(t *testing.T) {
+	var puts []string
+	var reqs int32
+	w, closeFn := newWriter(controlServer(t, []string{"exited"}, &puts, &reqs), 20*time.Millisecond)
+	defer closeFn()
+	res, _, _ := w.control(context.Background(), "my-app", "start", nil)
+	if res.IsError || !strings.Contains(resultText(t, res), "still in progress") {
+		t.Fatalf("got %v", resultText(t, res))
 	}
 }

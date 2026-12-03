@@ -217,6 +217,45 @@ func (w *writer) remove(ctx context.Context, name string, deleteData bool, progr
 	return text(fmt.Sprintf("app %q removed", name)), nil, nil
 }
 
+// control starts, stops or restarts an installed app and waits for the resulting state.
+func (w *writer) control(ctx context.Context, name, action string, progress func(string)) (*mcp.CallToolResult, any, error) {
+	if err := validName(name); err != nil {
+		return fail(err)
+	}
+	var done func(string) bool
+	switch action {
+	case "start", "restart":
+		done = func(s string) bool { return s == "running" }
+	case "stop":
+		done = func(s string) bool { return s != "running" && s != "" }
+	default:
+		return fail(fmt.Errorf("invalid action %q: must be start, stop or restart", action))
+	}
+	cur, err := w.appStatus(ctx, name)
+	if err != nil {
+		return fail(err)
+	}
+	if cur == "" {
+		return fail(fmt.Errorf("app %q is not installed", name))
+	}
+	body, _ := json.Marshal(action)
+	if _, err := w.c.do(ctx, "PUT", "/v2/app_management/compose/"+name+"/status", body, "application/json", ""); err != nil {
+		return fail(err)
+	}
+	st, ok, err := w.poll(ctx, name, progress, done)
+	if err != nil {
+		return fail(err)
+	}
+	if !ok {
+		return text(fmt.Sprintf("%s of %q still in progress after %s (last status %q); check zimaos_apps — do not resubmit", action, name, w.timeout, st)), nil, nil
+	}
+	return text(fmt.Sprintf("app %q status: %s", name, st)), nil, nil
+}
+
+type controlArgs struct {
+	Name   string `json:"name" jsonschema:"app name, matches ^[a-z0-9][a-z0-9_-]*$"`
+	Action string `json:"action" jsonschema:"one of start, stop, restart"`
+}
 type installComposeArgs struct {
 	YAML string `json:"yaml" jsonschema:"docker compose YAML; top-level name: is the app name"`
 }
@@ -285,6 +324,12 @@ func addWritesPoll(s *mcp.Server, c *client, timeout, every time.Duration) {
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: boolPtr(true), IdempotentHint: true}},
 		func(ctx context.Context, req *mcp.CallToolRequest, a removeArgs) (*mcp.CallToolResult, any, error) {
 			return w.remove(ctx, a.Name, a.DeleteData, progressFn(ctx, req))
+		})
+	mcp.AddTool(s, &mcp.Tool{Name: "zimaos_app_control",
+		Description: "Start, stop or restart an installed app (action: start|stop|restart) and wait for the new state. Fails if the app is not installed. On timeout the operation is still in progress: check zimaos_apps, do not resubmit.",
+		Annotations: &mcp.ToolAnnotations{DestructiveHint: f, IdempotentHint: true}},
+		func(ctx context.Context, req *mcp.CallToolRequest, a controlArgs) (*mcp.CallToolResult, any, error) {
+			return w.control(ctx, a.Name, a.Action, progressFn(ctx, req))
 		})
 }
 
