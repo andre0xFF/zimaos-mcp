@@ -46,9 +46,74 @@ func TestCheckComposeRejects(t *testing.T) {
 	}
 }
 
+// OUTS-189: protected trees match by path, parent directories that contain them are
+// rejected too, and confinement-weakening options are refused.
+func TestCheckComposeRejectsHardening(t *testing.T) {
+	bind := func(src string) string { return "    volumes:\n      - " + src + ":/x\n" }
+	long := func(src string) string {
+		return "    volumes:\n      - type: bind\n        source: " + src + "\n        target: /x\n"
+	}
+	cases := []struct{ name, body, want string }{
+		{"etc sub", bind("/etc/foo"), "protected path /etc"},
+		{"ssh", bind("/root/.ssh"), "protected path /root"},
+		{"shadow", bind("/etc/shadow"), "protected path /etc"},
+		{"sudoers", bind("/etc/sudoers.d"), "protected path /etc"},
+		{"grub", bind("/boot/grub"), "protected path /boot"},
+		{"proc", bind("/proc"), "protected path /proc"},
+		{"cgroup fs", bind("/sys/fs/cgroup"), "protected path /sys"},
+		{"dev", bind("/dev/sda"), "protected path /dev"},
+		{"docker lib", bind("/var/lib/docker"), "protected path /var/lib/docker"},
+		{"containerd sock", bind("/run/containerd/containerd.sock"), "protected path /run"},
+		{"var", bind("/var"), "contains protected path /var/run"},
+		{"var lib", bind("/var/lib"), "contains protected path /var/lib/docker"},
+		{"usr bin", bind("/usr/bin"), "protected path /usr"},
+		{"tilde", bind("~"), "home of the root user"},
+		{"tilde ssh", bind("~/.ssh"), "home of the root user"},
+		{"dotdot", bind("../../etc"), "escapes the project directory"},
+		{"dot dotdot", bind("./a/../../x"), "escapes the project directory"},
+		{"long shadow", long("/etc/shadow"), "protected path /etc"},
+		{"long var", long("/var"), "contains protected path"},
+		{"long tilde", long("~/.ssh"), "home of the root user"},
+		{"long dotdot", long("../x"), "escapes the project directory"},
+		{"interp", bind("${H:-/root}/.ssh"), "protected path /root"},
+		{"seccomp colon", "    security_opt: ['seccomp:unconfined']\n", "security_opt: seccomp:unconfined"},
+		{"seccomp eq", "    security_opt: ['seccomp=unconfined']\n", "security_opt: seccomp=unconfined"},
+		{"apparmor", "    security_opt: ['apparmor:unconfined']\n", "apparmor:unconfined"},
+		{"label", "    security_opt: ['label:disable']\n", "label:disable"},
+		{"seccomp profile", "    security_opt: ['seccomp:/p.json']\n", "seccomp:/p.json"},
+		{"security_opt interp", "    security_opt: ['${X:-seccomp:unconfined}']\n", "seccomp:unconfined"},
+		{"security_opt scalar", "    security_opt: seccomp:unconfined\n", "security_opt: must be a list"},
+		{"userns", "    userns_mode: host\n", "userns_mode: host"},
+		{"uts", "    uts: host\n", "uts: host"},
+		{"cgroup", "    cgroup: host\n", "cgroup: host"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			v := checkCompose([]byte(svc(c.body)))
+			if len(v) != 1 || !strings.HasPrefix(v[0], `service "web": `) || !strings.Contains(v[0], c.want) {
+				t.Fatalf("got %v, want one violation containing %q", v, c.want)
+			}
+		})
+	}
+	v := checkCompose([]byte(svc("") + "volumes:\n  n:\n    driver_opts: {type: none, o: bind, device: /etc/ssh}\n"))
+	if len(v) != 1 || v[0] != `volume "n": bind mount of /etc/ssh (protected path /etc)` {
+		t.Fatalf("named volume: %v", v)
+	}
+}
+
+func TestCheckComposeAllowsHardening(t *testing.T) {
+	ok := svc("    network_mode: host\n    security_opt: ['no-new-privileges:true', no-new-privileges]\n" +
+		"    volumes:\n      - /etc/localtime:/etc/localtime:ro\n      - /etc/timezone:/etc/timezone:ro\n" +
+		"      - /usr/share/zoneinfo:/usr/share/zoneinfo:ro\n      - /DATA/AppData/x:/a\n      - /media/disk:/m\n" +
+		"      - /mnt/x:/n\n      - /etcetera:/e\n      - /variable:/v\n      - ./data:/d\n      - ./a/../b:/b\n      - named:/c\n")
+	if v := checkCompose([]byte(ok)); len(v) != 0 {
+		t.Fatalf("clean compose rejected: %v", v)
+	}
+}
+
 func TestCheckComposeAllows(t *testing.T) {
 	ok := svc("    network_mode: host\n    privileged: false\n    pid: bridge\n    cap_add: []\n" +
-		"    volumes:\n      - /DATA/app:/data\n      - /etc/foo:/f\n      - named:/n\n      - ./rel:/r\n" +
+		"    volumes:\n      - /DATA/app:/data\n      - /etc/localtime:/etc/localtime:ro\n      - named:/n\n      - ./rel:/r\n" +
 		"      - type: bind\n        source: /DATA/x\n        target: /x\n      - type: volume\n        source: /\n        target: /y\n")
 	if v := checkCompose([]byte(ok)); len(v) != 0 {
 		t.Fatalf("clean compose rejected: %v", v)
@@ -61,7 +126,7 @@ func TestCheckComposeAllows(t *testing.T) {
 func TestCheckComposeListsAll(t *testing.T) {
 	y := "name: app\nservices:\n  b:\n    image: x\n    pid: host\n  a:\n    image: x\n    privileged: true\n    volumes: ['/:/h']\n"
 	v := checkCompose([]byte(y))
-	want := []string{`service "a": privileged: true`, `service "a": bind mount of /`, `service "b": pid: host`}
+	want := []string{`service "a": privileged: true`, `service "a": bind mount of / (contains protected path /etc)`, `service "b": pid: host`}
 	if strings.Join(v, "|") != strings.Join(want, "|") {
 		t.Fatalf("got %v", v)
 	}
