@@ -173,6 +173,22 @@ func TestHTTPRejectsWrongContentTypeAndLargeMalformedBody(t *testing.T) {
 			}
 		})
 	}
+	t.Run("body over SDK limit", func(t *testing.T) {
+		// The go-sdk caps request bodies at mcp.DefaultMaxRequestBodyBytes;
+		// pin that so an SDK change cannot silently remove the OOM guard.
+		body := strings.Repeat(" ", int(mcp.DefaultMaxRequestBodyBytes)+1)
+		req, _ := http.NewRequest(http.MethodPost, srv.URL+"/mcp", strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Accept", "application/json, text/event-stream")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusRequestEntityTooLarge {
+			t.Fatalf("status %d, want 413", resp.StatusCode)
+		}
+	})
 	resp, err := http.Get(srv.URL + "/healthz")
 	if err != nil {
 		t.Fatal(err)
