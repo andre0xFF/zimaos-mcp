@@ -91,6 +91,15 @@ func TestFixturePassThroughReads(t *testing.T) {
 	if got := resultText(t, r); r.IsError || strings.Contains(got, "options") || !strings.Contains(got, `"mount_point"`) {
 		t.Errorf("mount: %s", got)
 	}
+	up, _, _ := data(fixture(t, "upgradable"), keep(upgradableFields...))
+	if up.IsError {
+		t.Errorf("upgradable: %s", resultText(t, up))
+	}
+	for _, dropped := range []string{"icon", "release_note", `"version"`} {
+		if strings.Contains(resultText(t, up), dropped) {
+			t.Errorf("upgradable output still contains %s: %s", dropped, resultText(t, up))
+		}
+	}
 	r, _, _ = data(fixture(t, "appgrid"), keep("name", "title", "status", "app_type", "port", "scheme", "store_app_id"))
 	if r.IsError || !strings.Contains(resultText(t, r), `"status"`) {
 		t.Errorf("appgrid: %s", resultText(t, r))
@@ -333,5 +342,26 @@ func TestMountsViewDropsPseudoAndContainerFilesystems(t *testing.T) {
 	}
 	if got := strings.Join(types, ","); got != "ext4,cifs,fuse.rclone" {
 		t.Errorf("kept fstypes = %s", got)
+	}
+}
+
+func TestFixtureStoreCategories(t *testing.T) {
+	r, _, _ := storeCategories(fixture(t, "store_categories"))
+	if r.IsError || !strings.Contains(resultText(t, r), `"name":"Media"`) {
+		t.Errorf("categories: %s", resultText(t, r))
+	}
+}
+
+func TestFixtureStoreAppDetail(t *testing.T) {
+	r, _, _ := storeAppDetail(fixture(t, "store_app"))
+	if r.IsError {
+		t.Fatal(resultText(t, r))
+	}
+	var d storeDetail
+	if err := json.Unmarshal([]byte(resultText(t, r)), &d); err != nil {
+		t.Fatal(err)
+	}
+	if d.StoreAppID != contractStoreApp || d.Image == "" || len(d.Ports) == 0 || len(d.Envs) == 0 {
+		t.Errorf("detail: %+v", d)
 	}
 }

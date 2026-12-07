@@ -113,6 +113,8 @@ type Options struct {
 	Version string
 	// AllowRawGet registers the zimaos_api_get debug tool.
 	AllowRawGet bool
+	// AllowLogs registers the zimaos_app_logs tool; app logs can contain secrets.
+	AllowLogs bool
 	// AllowWrite registers the app install/remove/control tools.
 	AllowWrite bool
 	// WriteTimeout bounds how long write tools wait for the app to settle;
@@ -138,10 +140,17 @@ func NewServer(c *zimaos.Client, opts Options) *mcp.Server {
 	addGet(s, c, "zimaos_apps", "Installed apps with name, title, status, port and store id.", pathAppgrid,
 		keep("name", "title", "status", "app_type", "port", "scheme", "store_app_id"))
 
+	addGet(s, c, "zimaos_apps_upgradable", "Installed apps with a store update available: store_app_id, title, status, type, current_version and target_version.", pathUpgradable,
+		keep(upgradableFields...))
+
 	addVersion(s, c)
 	addStore(s, c)
+	addStoreDetail(s, c)
 	if opts.AllowRawGet {
 		addRawGet(s, c)
+	}
+	if opts.AllowLogs {
+		addLogs(s, c)
 	}
 	if opts.AllowWrite {
 		timeout := opts.WriteTimeout

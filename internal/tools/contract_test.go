@@ -55,7 +55,7 @@ func optsFor(key string) shapeOpts {
 	switch key {
 	case "store_compose":
 		return composeShapeOpts
-	case "store_apps": // data.list[].apps is keyed by store app id
+	case "store_apps", "store_app": // apps is keyed by service name
 		return shapeOpts{collapseKeys: map[string]bool{"apps": true}}
 	}
 	return shapeOpts{}
@@ -128,7 +128,7 @@ func fetchAll(t *testing.T, c *zimaos.Client) []recording {
 			}
 			continue
 		}
-		if err := checkRawPath(r.Path); err != nil {
+		if err := checkRawPath(r.Path); err != nil && !r.OwnTool {
 			t.Fatalf("%s: %s is not recordable: %v", r.Key, r.Path, err)
 		}
 		raw, err := c.Do(ctx, http.MethodGet, r.Path, nil, "", r.Accept)
