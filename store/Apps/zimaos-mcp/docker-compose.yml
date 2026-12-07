@@ -14,11 +14,13 @@ services:
       # ZIMAOS_PASSWORD  required, that user's password
       # ZIMAOS_MCP_TOKEN recommended, long random string (openssl rand -hex 32)
       # ZIMAOS_ALLOW_WRITE optional, empty = read-only, 1 = enable write tools
+      # ZIMAOS_COMPOSE   optional, empty/off = no installed-app compose, redacted or full
       ZIMAOS_URL: ""
       ZIMAOS_USERNAME: ""
       ZIMAOS_PASSWORD: ""
       ZIMAOS_MCP_TOKEN: ""
       ZIMAOS_ALLOW_WRITE: ""
+      ZIMAOS_COMPOSE: ""
     # Service-level x-casaos: labelled env fields in the ZimaOS install/settings
     # dialog. The upstream v2 build strips this block; scripts/build_dist.sh
     # re-injects it into dist/ (scripts/restore_service_xcasaos.py).
@@ -39,6 +41,9 @@ services:
         - container: ZIMAOS_ALLOW_WRITE
           description:
             en_US: "Optional. Empty = read-only tools; 1 = also enable install/remove/start/stop tools"
+        - container: ZIMAOS_COMPOSE
+          description:
+            en_US: "Optional. Compose of installed apps as an MCP resource. Empty or off = not served; redacted = secret values hidden; full = secrets included (exposed to the client)"
       ports:
         - container: "8080"
           description:

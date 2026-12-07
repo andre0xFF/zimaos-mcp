@@ -77,6 +77,7 @@ var contractReads = []contractRead{
 	{Key: "store_categories", Path: pathCategories, Required: []string{"data[].id", "data[].name", "data[].count"}},
 	{Key: "store_app", Path: pathStoreApp(contractStoreApp), Required: []string{"data.store_app_id", "data.title", "data.apps"}},
 	{Key: "store_compose", Path: pathStoreCompose(contractStoreApp), Accept: "application/yaml", Required: []string{"services"}},
+	{Key: "app_compose", Path: pathComposeApp(contractLogsApp), Accept: "application/yaml", Required: []string{"services"}, OwnTool: true},
 	{Key: "app_logs", Path: pathComposeLogs(contractLogsApp, 5), Required: []string{"data"}, OwnTool: true},
 	{Key: "version"},
 }

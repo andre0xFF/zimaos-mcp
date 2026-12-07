@@ -1,7 +1,10 @@
 package main
 
 import (
+	"log/slog"
+
 	"bytes"
+	"github.com/andre0xFF/zimaos-mcp/internal/tools"
 	"io"
 	"net"
 	"net/http"
@@ -258,4 +261,46 @@ func readResponse(t *testing.T, resp *http.Response) []byte {
 		t.Fatal(err)
 	}
 	return body
+}
+
+func TestComposeModeFromEnv(t *testing.T) {
+	for in, want := range map[string]tools.ComposeMode{
+		"": tools.ComposeOff, "off": tools.ComposeOff, "OFF": tools.ComposeOff,
+		"redacted": tools.ComposeRedacted, " Full ": tools.ComposeFull, "bogus": tools.ComposeOff, "1": tools.ComposeOff,
+	} {
+		if got := composeModeFromEnv(in); got != want {
+			t.Errorf("%q: got %v want %v", in, got, want)
+		}
+	}
+}
+
+func TestComposeModeFromEnvWarnsOnInvalidValue(t *testing.T) {
+	var buf bytes.Buffer
+	old := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, nil)))
+	defer slog.SetDefault(old)
+	composeModeFromEnv("bogus")
+	if !strings.Contains(buf.String(), "invalid ZIMAOS_COMPOSE") {
+		t.Errorf("no warning: %q", buf.String())
+	}
+	buf.Reset()
+	composeModeFromEnv("full")
+	if buf.Len() != 0 {
+		t.Errorf("valid value warned: %q", buf.String())
+	}
+}
+
+func TestFullComposeModeWarnsAtStartup(t *testing.T) {
+	var buf bytes.Buffer
+	old := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, nil)))
+	defer slog.SetDefault(old)
+	warnIfComposeFull(tools.ComposeRedacted)
+	if buf.Len() != 0 {
+		t.Fatalf("redacted warned: %q", buf.String())
+	}
+	warnIfComposeFull(tools.ComposeFull)
+	if !strings.Contains(buf.String(), "compose secrets are exposed to MCP clients (ZIMAOS_COMPOSE=full)") {
+		t.Fatalf("no warning: %q", buf.String())
+	}
 }

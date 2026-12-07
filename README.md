@@ -40,6 +40,44 @@ in a row, or is listed and then disappears from appgrid; other statuses keep wai
 | `zimaos_store_categories` | `GET /v2/app_management/categories`. Returns each category's id, name, description and app count. Use a name as `category` of `zimaos_store_apps` |
 | `zimaos_store_app_detail(store_app_id)` | `GET /v2/app_management/apps/{store_app_id}`. Returns description (capped at 2000 characters), version, image, and the ports, volumes and env variable names with their descriptions. It never returns env values. Use before `zimaos_app_install_store` |
 
+### Resources
+
+Compose files are MCP resources, not tools. A client reads them by URI. Claude Code reads them with an `@`
+mention, for example `@zimaos:zimaos://apps/jellyfin/compose`. Clients with weak resource support may not list them.
+
+| Resource template | Returns |
+|---|---|
+| `zimaos://store/apps/{store_app_id}/compose` | `GET /v2/app_management/apps/{store_app_id}/compose`. Compose YAML of a store app, exactly as the store publishes it. Always available. Find ids with `zimaos_store_apps` |
+| `zimaos://apps/{name}/compose` | `GET /v2/app_management/compose/{name}` as YAML. Compose of an installed app: images, ports, volumes, env var names and networks. Only available when `ZIMAOS_COMPOSE` is `redacted` or `full`. `zimaos_apps` lists the names |
+
+Both return `application/yaml`. A compose larger than 64 KiB is an error, never truncated. An unknown app or store id is
+a "resource not found" error.
+
+`ZIMAOS_COMPOSE` is set by the operator. An agent cannot change it.
+
+| Value | Effect |
+|---|---|
+| unset, `off` (default) | The installed compose resource is not registered. An invalid value logs a warning and means `off` |
+| `redacted` | Secret values become `<redacted>`. Keys, images, ports, volumes, paths and networks stay |
+| `full` | The compose is returned as ZimaOS stores it, **secrets included**. They go to the MCP client and its LLM provider. The server logs a warning at startup |
+
+Do not post a `redacted` compose back with `zimaos_app_install_compose`: it contains `<redacted>` placeholders and
+would overwrite the real values. `full` allows read, edit and repost, at the cost of exposing the secrets.
+
+Redaction rules (over-redaction is accepted):
+
+- Every value under `environment` (map and list form). Empty values and bare names stay, because they mean pass-through.
+- Any value whose key looks secret, anywhere in the document (labels, `x-casaos` and so on). A key looks secret when it
+  contains `password`, `passwd`, `pwd`, `secret`, `token`, `apikey`, `api_key`, `access_key`, `private_key`, `credential`,
+  `basicauth`, `_auth`, `auth_`, `salt`, `dsn` or `connection_string`, after lower-casing and treating `-`, `.` and `/` as `_`.
+- In `command`, `entrypoint` and `healthcheck.test`: `KEY=value` with a secret key, the value of a secret flag such as
+  `--password`, and `-u user:password`. Short flags such as `-p` are ambiguous and are not redacted.
+- Any string with URL credentials (`scheme://user:pass@host`).
+
+Redaction is best-effort. It cannot find a secret hidden in a free-form string that these rules do not match,
+for example a token inside a shell script in `command`. Use `off` if that risk is not acceptable.
+The server never logs compose content. It logs one line per read with the template, duration and outcome.
+
 ### Raw GET (opt-in, debugging)
 
 `zimaos_api_get(path)` exists only when `ZIMAOS_ALLOW_RAW_GET=1`. `ZIMAOS_ALLOW_WRITE` has no effect on it.
@@ -48,7 +86,8 @@ unwrapped from `data`, otherwise text). It truncates the body at 64 KiB and adds
 The path must start with `/v1/` or `/v2/`, may carry a query string, and must not contain `..`, `//`, `\`, `#`,
 percent-encoded dots or slashes, spaces or control characters.
 Secret guard: `/v2/app_management/compose` (the list and `/{name}` with sub-paths) and `/v1/users/…` are refused,
-because they return compose env values or account data. The tool allows store compose (`/v2/app_management/apps/…`).
+because they return compose env values or account data. This holds in every `ZIMAOS_COMPOSE` mode: the installed compose
+resource is the only controlled way to read it. The tool allows store compose (`/v2/app_management/apps/…`).
 
 ### Write tools (opt-in)
 
@@ -82,7 +121,7 @@ Auth: logs in at `POST /v1/users/login` on first use, keeps the token in memory,
 
 Any MCP client can start the binary as a stdio server. Give it the command (the absolute path to `zimaos-mcp`)
 and these env vars: `ZIMAOS_URL`, `ZIMAOS_USERNAME`, `ZIMAOS_PASSWORD`, plus the optional `ZIMAOS_ALLOW_WRITE`,
-`ZIMAOS_WRITE_TIMEOUT`, `ZIMAOS_ALLOW_PRIVILEGED`, `ZIMAOS_ALLOW_RAW_GET` and `ZIMAOS_ALLOW_LOGS`.
+`ZIMAOS_WRITE_TIMEOUT`, `ZIMAOS_ALLOW_PRIVILEGED`, `ZIMAOS_ALLOW_RAW_GET`, `ZIMAOS_ALLOW_LOGS` and `ZIMAOS_COMPOSE`.
 
 Generic `mcpServers` JSON, accepted by most clients (Cursor, Claude Desktop, Cline and others):
 
@@ -117,6 +156,7 @@ Optional env vars, added with more `-e` flags (or in the `env` block):
 | `ZIMAOS_ALLOW_PRIVILEGED=1` | Disables the compose safety check. |
 | `ZIMAOS_ALLOW_RAW_GET=1` | Registers `zimaos_api_get`. |
 | `ZIMAOS_ALLOW_LOGS=1` | Registers `zimaos_app_logs`. |
+| `ZIMAOS_COMPOSE=redacted` | Serves the compose of installed apps as a resource. `off` (default), `redacted` or `full`. See Resources. |
 | `ZIMAOS_LOG_LEVEL` | `debug`, `info` (default), `warn` or `error`. |
 | `ZIMAOS_LOG_FORMAT` | `text` (default) or `json`. |
 
@@ -146,6 +186,7 @@ Prerequisites:
    - `ZIMAOS_ALLOW_RAW_GET`: leave empty, or set to `1` to enable the `zimaos_api_get` debug tool.
    - `ZIMAOS_ALLOW_LOGS`: leave empty, or set to `1` to enable the `zimaos_app_logs` tool.
    - `ZIMAOS_ALLOW_WRITE`: leave empty for read-only tools, or set to `1` to enable the write tools.
+   - `ZIMAOS_COMPOSE`: leave empty, or set to `redacted` or `full` to serve installed-app compose files as resources.
 4. Start the app. Port `8080` serves MCP at `/mcp`. The app has no web interface: its open button shows `/healthz`, which returns `ok`.
 
 Expected result: `http://zimaos.local:8080/healthz` returns `ok`.
@@ -192,6 +233,7 @@ Run `claude mcp list` to check the connection.
 - Write tools are off unless `ZIMAOS_ALLOW_WRITE=1`. Keep them off if you only need to read.
 - `zimaos_api_get` is off unless `ZIMAOS_ALLOW_RAW_GET=1`. It refuses compose and user endpoints.
 - `zimaos_app_logs` is off unless `ZIMAOS_ALLOW_LOGS=1`. App logs can contain tokens, database URLs and env dumps.
+- The installed compose resource is off unless `ZIMAOS_COMPOSE` is `redacted` or `full`. `full` sends secrets to the client. `redacted` is best-effort: see Resources.
 - The compose safety check stays on unless `ZIMAOS_ALLOW_PRIVILEGED=1`.
 - This repository holds no credentials. Set them only as environment variables on the app or the client.
 

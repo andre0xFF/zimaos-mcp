@@ -77,6 +77,7 @@ func fakeZima(override map[string]http.HandlerFunc) *httptest.Server {
 		"/v2/zimaos/zimaos/version":                   `{"data":"1.5.0"}`,
 		"/v2/app_management/compose/petio/logs":       `{"data":"started\nlistening\n"}`,
 		"/v2/app_management/apps/upgradable":          `{"data":[{"store_app_id":"petio","title":"Petio","icon":"x","type":"v2app","status":"running","version":"1","current_version":"1","target_version":"2","release_note":"n"}]}`,
+		"/v2/app_management/apps/petio/compose":       "services:\n  petio:\n    image: x/petio:1\n",
 		"/v2/local_storage/mount":                     `{"data":[{"id":1,"mount_point":"/DATA","options":"rw"}]}`,
 		"/v2/app_management/compose/petio/containers": `{"data":{"containers":{"petio":{"Name":"petio-1","State":"running","Health":"healthy"}}}}`,
 	}
@@ -338,3 +339,34 @@ func TestMain(m *testing.M) {
 const storeFixtureLive = `{"data":{"installed":["petio"],"sort":["petio","nextcloud"],"list":[
 {"store_app_id":"petio","title":{"en_us":"Petio"},"tagline":{"en_us":"Request manager"},"category":"Media","port_map":"7777"},
 {"id":"nextcloud","title":{"de_de":"Nextcloud DE"},"tagline":{"en_us":"Cloud"},"category":"Cloud","port_map":80}]}}`
+
+func templateList(t *testing.T, cs *mcp.ClientSession) []string {
+	t.Helper()
+	var out []string
+	for rt, err := range cs.ResourceTemplates(context.Background(), nil) {
+		if err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, rt.URITemplate)
+	}
+	sort.Strings(out)
+	return out
+}
+
+func TestStdioComposeResources(t *testing.T) {
+	srv := fakeZima(nil)
+	defer srv.Close()
+	const store, installed = "zimaos://store/apps/{store_app_id}/compose", "zimaos://apps/{name}/compose"
+	cs := qaSession(t, srv.URL)
+	if got := templateList(t, cs); strings.Join(got, ",") != store {
+		t.Fatalf("default templates = %v", got)
+	}
+	r, err := cs.ReadResource(context.Background(), &mcp.ReadResourceParams{URI: "zimaos://store/apps/petio/compose"})
+	if err != nil || !strings.Contains(r.Contents[0].Text, "x/petio:1") {
+		t.Fatalf("store compose: %v %v", r, err)
+	}
+	cs = qaSession(t, srv.URL, "ZIMAOS_COMPOSE=redacted")
+	if got := templateList(t, cs); strings.Join(got, ",") != installed+","+store {
+		t.Fatalf("redacted templates = %v", got)
+	}
+}

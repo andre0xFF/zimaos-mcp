@@ -1,0 +1,45 @@
+{
+  "name": "string",
+  "services": {
+    "zimaos-mcp": {
+      "container_name": "string",
+      "environment": {
+        "ZIMAOS_ALLOW_RAW_GET": "string",
+        "ZIMAOS_ALLOW_WRITE": "string",
+        "ZIMAOS_MCP_TOKEN": "string",
+        "ZIMAOS_PASSWORD": "string",
+        "ZIMAOS_URL": "string",
+        "ZIMAOS_USERNAME": "string"
+      },
+      "image": "string",
+      "labels": {
+        "io.zimaos.app.id": "string"
+      },
+      "network_mode": "string",
+      "ports": [
+        {
+          "mode": "string",
+          "protocol": "string",
+          "published": "string",
+          "target": "number"
+        }
+      ],
+      "pull_policy": "string",
+      "restart": "string"
+    }
+  },
+  "x-casaos": {
+    "hostname": "string",
+    "icon": "string",
+    "id": "string",
+    "index": "string",
+    "main": "string",
+    "port_map": "string",
+    "repo_id": "string",
+    "scheme": "string",
+    "title": {
+      "*": "string"
+    },
+    "version": "string"
+  }
+}
