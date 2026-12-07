@@ -110,6 +110,9 @@ func NewServer(c *zimaos.Client, opts Options) *mcp.Server {
 	addGet(s, c, "zimaos_apps", "Installed apps with name, title, status, port and store id.", pathAppgrid,
 		keep("name", "title", "status", "app_type", "port", "scheme", "store_app_id"))
 
+	addGet(s, c, "zimaos_apps_upgradable", "Installed apps with a store update available: store_app_id, title, status, current_version and target_version.", pathUpgradable,
+		keep("store_app_id", "title", "status", "type", "version", "current_version", "target_version"))
+
 	addVersion(s, c)
 	addStore(s, c)
 	if opts.AllowRawGet {

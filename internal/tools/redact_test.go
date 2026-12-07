@@ -18,11 +18,16 @@ var storeAllow = setOf("status", "app_type", "scheme", "name", "store_app_id", "
 // fingerprint the owner's server, and the repo is public. Only enum-like fields stay.
 var appgridAllow = setOf("status", "app_type", "scheme")
 
+// upgradableAllow keeps only enum-like fields; ids, titles and versions of installed apps
+// fingerprint the owner's server.
+var upgradableAllow = setOf("status", "type")
+
 // fixtureAllow maps a contract key to its allowlist. Keys not listed are fully
 // placeholdered (local_storage/*, sys/*, version, store compose).
 var fixtureAllow = map[string]map[string]bool{
 	"appgrid":    appgridAllow,
 	"store_apps": storeAllow,
+	"upgradable": upgradableAllow,
 }
 
 // storeListKeep caps data.list in the store fixture; the full catalogue (hundreds of

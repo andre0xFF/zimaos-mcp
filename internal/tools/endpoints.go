@@ -17,6 +17,7 @@ const (
 	pathRaid        = "/v2/local_storage/raid"
 	pathAppgrid     = "/v2/app_management/web/appgrid"
 	pathStoreApps   = "/v2/app_management/apps"
+	pathUpgradable  = "/v2/app_management/apps/upgradable"
 	pathCompose     = "/v2/app_management/compose"
 )
 
@@ -48,6 +49,7 @@ var contractReads = []contractRead{
 	{Key: "storage", Path: pathStorage, Required: []string{"data"}},
 	{Key: "raid", Path: pathRaid, Required: []string{"data"}},
 	{Key: "appgrid", Path: pathAppgrid, Required: []string{"data[].name", "data[].status"}},
+	{Key: "upgradable", Path: pathUpgradable, Required: []string{"data"}},
 	{Key: "store_apps", Path: pathStoreApps, Required: []string{"data.list[].store_app_id"}},
 	{Key: "store_compose", Path: pathStoreCompose(contractStoreApp), Accept: "application/yaml", Required: []string{"services"}},
 	{Key: "version"},

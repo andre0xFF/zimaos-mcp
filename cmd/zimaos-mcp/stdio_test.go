@@ -65,14 +65,15 @@ func (b *buildError) Error() string { return "build: " + b.err.Error() + "\n" + 
 // fakeZima serves live-shaped fixtures. override maps a path to a custom handler.
 func fakeZima(override map[string]http.HandlerFunc) *httptest.Server {
 	fixtures := map[string]string{
-		"/v1/sys/hardware":               `{"data":{"cpu":{"arch":"amd64"},"drive_model":"QA"}}`,
-		"/v1/sys/utilization":            `{"data":{"cpu":{"percent":3.5},"mem":{"total":1}}}`,
-		"/v2/local_storage/disk":         `{"data":[{"name":"sda","model":"QA"}]}`,
-		"/v2/local_storage/storage":      `{"data":[{"mount_point":"/DATA"}]}`,
-		"/v2/local_storage/raid":         `{"data":[]}`,
-		"/v2/app_management/web/appgrid": `{"data":[{"name":"petio","title":"Petio","status":"running","app_type":"v2app","port":"7777","scheme":"http","store_app_id":"petio","icon":"x"}]}`,
-		"/v2/app_management/apps":        storeFixtureLive,
-		"/v2/zimaos/zimaos/version":      `{"data":"1.5.0"}`,
+		"/v1/sys/hardware":                   `{"data":{"cpu":{"arch":"amd64"},"drive_model":"QA"}}`,
+		"/v1/sys/utilization":                `{"data":{"cpu":{"percent":3.5},"mem":{"total":1}}}`,
+		"/v2/local_storage/disk":             `{"data":[{"name":"sda","model":"QA"}]}`,
+		"/v2/local_storage/storage":          `{"data":[{"mount_point":"/DATA"}]}`,
+		"/v2/local_storage/raid":             `{"data":[]}`,
+		"/v2/app_management/apps/upgradable": `{"data":[{"store_app_id":"petio","title":"Petio","icon":"x","type":"v2app","status":"running","version":"1","current_version":"1","target_version":"2","release_note":"n"}]}`,
+		"/v2/app_management/web/appgrid":     `{"data":[{"name":"petio","title":"Petio","status":"running","app_type":"v2app","port":"7777","scheme":"http","store_app_id":"petio","icon":"x"}]}`,
+		"/v2/app_management/apps":            storeFixtureLive,
+		"/v2/zimaos/zimaos/version":          `{"data":"1.5.0"}`,
 	}
 	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if h, ok := override[r.URL.Path]; ok {
@@ -144,7 +145,7 @@ func callTool(t *testing.T, cs *mcp.ClientSession, name string, args map[string]
 }
 
 var readTools = []string{"zimaos_disks", "zimaos_raid", "zimaos_storage", "zimaos_store_apps",
-	"zimaos_system_hardware", "zimaos_system_utilization", "zimaos_version", "zimaos_apps"}
+	"zimaos_system_hardware", "zimaos_system_utilization", "zimaos_version", "zimaos_apps", "zimaos_apps_upgradable"}
 
 func qaContains(l []string, s string) bool {
 	return slices.Contains(l, s)
@@ -189,6 +190,9 @@ func TestStdioReadTools(t *testing.T) {
 	// apps keeps only the whitelisted fields; store handles live data.list array.
 	if out, _ := callTool(t, cs, "zimaos_apps", nil); strings.Contains(out, "icon") || !strings.Contains(out, `"store_app_id":"petio"`) {
 		t.Errorf("apps = %s", out)
+	}
+	if out, _ := callTool(t, cs, "zimaos_apps_upgradable", nil); strings.Contains(out, "icon") || strings.Contains(out, "release_note") || !strings.Contains(out, `"target_version":"2"`) {
+		t.Errorf("upgradable = %s", out)
 	}
 	if out, _ := callTool(t, cs, "zimaos_store_apps", map[string]any{"query": "petio"}); !strings.Contains(out, `"installed":true`) {
 		t.Errorf("store = %s", out)
