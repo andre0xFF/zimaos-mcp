@@ -31,7 +31,7 @@ func isSecretKey(key string) bool {
 
 var (
 	userinfoRE       = regexp.MustCompile(`://[^/\s]*@`)
-	userinfoPasswdRE = regexp.MustCompile(`://[^/\s:@]*:[^\s@]*@`)
+	userinfoPasswdRE = regexp.MustCompile(`://[^/\s:@]*:\S*@`)
 	tokenRE          = regexp.MustCompile(`(?:"[^"]*"|'[^']*'|\S)+|\s+`)
 	freeFormKeys     = map[string]bool{"command": true, "entrypoint": true}
 )
@@ -63,6 +63,10 @@ func redactFreeForm(s string) string {
 			tokens[i], redactNext = redactedValue, false
 			continue
 		}
+		if inner, quote, ok := unquote(t); ok {
+			tokens[i] = quote + redactFreeForm(inner) + quote
+			continue
+		}
 		if key, _, found := strings.Cut(t, "="); found {
 			if isSecretKey(key) {
 				tokens[i] = key + "=" + redactedValue
@@ -74,6 +78,14 @@ func redactFreeForm(s string) string {
 		}
 	}
 	return strings.Join(tokens, "")
+}
+
+// unquote splits a token that is wholly wrapped in one pair of quotes.
+func unquote(t string) (inner, quote string, ok bool) {
+	if len(t) >= 2 && (t[0] == '"' || t[0] == '\'') && t[len(t)-1] == t[0] {
+		return t[1 : len(t)-1], t[:1], true
+	}
+	return "", "", false
 }
 
 func nextWord(tokens []string, from int) string {
@@ -177,14 +189,13 @@ func (r *redactor) environment(n *yaml.Node) {
 			}
 		}
 	case yaml.SequenceNode:
-		for _, item := range n.Content {
+		for _, entry := range n.Content {
+			item := resolve(entry)
 			switch item.Kind {
 			case yaml.ScalarNode:
 				if key, _, found := strings.Cut(item.Value, "="); found {
 					item.Tag, item.Style, item.Value = "!!str", 0, key+"="+redactedValue
 				}
-			case yaml.AliasNode:
-				r.environment(item.Alias)
 			default:
 				r.all(item)
 			}

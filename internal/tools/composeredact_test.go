@@ -167,6 +167,9 @@ func TestRedactComposeReviewedLeakShapes(t *testing.T) {
 		"env merge":            "x-env: &env {DB_PASS: S1}\nservices:\n  a:\n    environment:\n      <<: *env\n      X: y\n",
 		"command alias":        "x-c: &c \"--password S8\"\nservices:\n  a:\n    command: *c\n",
 		"url slash password":   "labels:\n  db: postgres://u:S9/cd@host/db\n",
+		"quoted sh -c":         "command: sh -c \"mysql --verbose --password S9\"\n",
+		"alias env list item":  "x-p: &p \"K=S14\"\nservices:\n  a:\n    environment: [*p]\n",
+		"at in url password":   "labels:\n  db: postgres://u:p@ss11@host/db\n",
 		"url slash in command": "command: run postgres://u:S9/cd@host/db\n",
 	}
 	for name, in := range cases {
@@ -176,7 +179,7 @@ func TestRedactComposeReviewedLeakShapes(t *testing.T) {
 				t.Fatal(err)
 			}
 			got := string(out)
-			for _, secret := range []string{"S1", "S3", "S4", "S6", "S8", "S9", "S6 with space", "cd@"} {
+			for _, secret := range []string{"S1", "S3", "S4", "S6", "S8", "S9", "S14", "ss11", "S6 with space", "cd@"} {
 				if strings.Contains(got, secret) {
 					t.Errorf("secret %q survived:\n%s", secret, got)
 				}
