@@ -2,11 +2,13 @@ package logging
 
 import (
 	"context"
+	"errors"
 	"io"
 	"log/slog"
 	"strings"
 	"time"
 
+	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -48,11 +50,68 @@ func Setup(w io.Writer, level, format string) {
 	}
 }
 
-// Middleware logs every tools/call: tool name, duration and outcome.
-// Arguments are deliberately never logged (compose YAML can contain secrets)
-// and neither are results.
+// resourceTemplates are the URI templates of the served resources. A read is
+// logged under its template, never its URI.
+var resourceTemplates = []string{
+	"zimaos://apps/{name}/compose",
+	"zimaos://store/apps/{store_app_id}/compose",
+}
+
+// TemplateOf returns the template that uri matches, or "unknown".
+func TemplateOf(uri string) string {
+	parts := strings.Split(uri, "/")
+	for _, t := range resourceTemplates {
+		tp := strings.Split(t, "/")
+		if len(tp) != len(parts) {
+			continue
+		}
+		match := true
+		for i := range tp {
+			if !strings.HasPrefix(tp[i], "{") && tp[i] != parts[i] {
+				match = false
+				break
+			}
+		}
+		if match {
+			return t
+		}
+	}
+	return "unknown"
+}
+
+func logResourceRead(next mcp.MethodHandler, ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
+	template := "unknown"
+	if p, ok := req.GetParams().(*mcp.ReadResourceParams); ok {
+		template = TemplateOf(p.URI)
+	}
+	start := time.Now()
+	res, err := next(ctx, method, req)
+	attrs := []any{"resource", template, "duration", time.Since(start).Round(time.Millisecond)}
+	switch {
+	case err == nil:
+		slog.Info("resource read", append(attrs, "outcome", "ok")...)
+	case isNotFound(err):
+		slog.Info("resource read", append(attrs, "outcome", "not_found")...)
+	default:
+		// The error text is not logged: it may quote upstream content.
+		slog.Warn("resource read", append(attrs, "outcome", "error")...)
+	}
+	return res, err
+}
+
+func isNotFound(err error) bool {
+	var re *jsonrpc.Error
+	return errors.As(err, &re) && re.Code == mcp.CodeResourceNotFound
+}
+
+// Middleware logs every tools/call (tool name, duration and outcome) and every
+// resources/read (template, duration and outcome). Arguments, URIs and results
+// are deliberately never logged: compose YAML can contain secrets.
 func Middleware(next mcp.MethodHandler) mcp.MethodHandler {
 	return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
+		if method == "resources/read" {
+			return logResourceRead(next, ctx, method, req)
+		}
 		if method != "tools/call" {
 			return next(ctx, method, req)
 		}

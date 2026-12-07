@@ -72,6 +72,7 @@ func run(args []string) error {
 		slog.Warn("not configured; serving /healthz only until set", "missing", strings.Join(missing, ","))
 		return httpserver.ServeUnconfigured(ctx, listen, missing)
 	}
+	compose := composeModeFromEnv(os.Getenv("ZIMAOS_COMPOSE"))
 	s := tools.NewServer(zimaos.New(base, user, pass, nil), tools.Options{
 		Version:         version,
 		AllowRawGet:     os.Getenv("ZIMAOS_ALLOW_RAW_GET") == "1",
@@ -79,6 +80,7 @@ func run(args []string) error {
 		AllowWrite:      os.Getenv("ZIMAOS_ALLOW_WRITE") == "1",
 		WriteTimeout:    tools.ParseWriteTimeout(os.Getenv("ZIMAOS_WRITE_TIMEOUT")),
 		AllowPrivileged: os.Getenv("ZIMAOS_ALLOW_PRIVILEGED") == "1",
+		Compose:         compose,
 	})
 	transport := "stdio"
 	if listen != "" {
@@ -88,11 +90,29 @@ func run(args []string) error {
 		"allow_write", os.Getenv("ZIMAOS_ALLOW_WRITE") == "1",
 		"allow_logs", os.Getenv("ZIMAOS_ALLOW_LOGS") == "1",
 		"allow_raw_get", os.Getenv("ZIMAOS_ALLOW_RAW_GET") == "1",
-		"allow_privileged", os.Getenv("ZIMAOS_ALLOW_PRIVILEGED") == "1")
+		"allow_privileged", os.Getenv("ZIMAOS_ALLOW_PRIVILEGED") == "1",
+		"compose", compose.String())
+	warnIfComposeFull(compose)
 	if listen == "" {
 		return s.Run(ctx, &mcp.StdioTransport{})
 	}
 	return httpserver.Serve(ctx, listen, s, os.Getenv("ZIMAOS_MCP_TOKEN"))
+}
+
+// composeModeFromEnv parses ZIMAOS_COMPOSE. An unknown value warns and maps to
+// off, so a typo never exposes more than intended.
+func composeModeFromEnv(v string) tools.ComposeMode {
+	mode, ok := tools.ParseComposeMode(v)
+	if !ok {
+		slog.Warn("invalid ZIMAOS_COMPOSE; using off", "value", v)
+	}
+	return mode
+}
+
+func warnIfComposeFull(mode tools.ComposeMode) {
+	if mode == tools.ComposeFull {
+		slog.Warn("compose secrets are exposed to MCP clients (ZIMAOS_COMPOSE=full)")
+	}
 }
 
 // missingConfig returns the names (never values) of required env vars that are empty.

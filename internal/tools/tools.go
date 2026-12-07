@@ -123,6 +123,9 @@ type Options struct {
 	// AllowPrivileged disables the compose safety policy for
 	// zimaos_app_install_compose.
 	AllowPrivileged bool
+	// Compose selects how the installed-app compose resource is served; the
+	// zero value ComposeOff does not register it.
+	Compose ComposeMode
 }
 
 // NewServer returns an MCP server with every tool selected by opts registered
@@ -147,6 +150,7 @@ func NewServer(c *zimaos.Client, opts Options) *mcp.Server {
 	addStore(s, c)
 	addContainers(s, c)
 	addStoreDetail(s, c)
+	addComposeResources(s, c, opts.Compose)
 	if opts.AllowRawGet {
 		addRawGet(s, c)
 	}
