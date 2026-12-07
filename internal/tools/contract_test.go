@@ -128,7 +128,7 @@ func fetchAll(t *testing.T, c *zimaos.Client) []recording {
 			}
 			continue
 		}
-		if err := checkRawPath(r.Path); err != nil {
+		if err := checkRawPath(r.Path); err != nil && !r.OwnTool {
 			t.Fatalf("%s: %s is not recordable: %v", r.Key, r.Path, err)
 		}
 		raw, err := c.Do(ctx, http.MethodGet, r.Path, nil, "", r.Accept)

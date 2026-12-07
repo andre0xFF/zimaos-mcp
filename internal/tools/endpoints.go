@@ -2,6 +2,7 @@ package tools
 
 import (
 	"net/url"
+	"strconv"
 
 	"github.com/andre0xFF/zimaos-mcp/internal/zimaos"
 )
@@ -29,11 +30,17 @@ func pathComposeApp(name string) string { return pathCompose + "/" + name }
 func pathComposeStatus(name string) string {
 	return pathComposeApp(name) + "/status"
 }
+func pathComposeLogs(name string, lines int) string {
+	return pathComposeApp(name) + "/logs?lines=" + strconv.Itoa(lines)
+}
 
 // contractStoreApp is the store app whose compose is recorded by the live contract
 // check. Jellyfin is an official, long-lived app in the box's store, so a removal
 // would be a real API/store change rather than catalogue churn.
 const contractStoreApp = "jellyfin"
+
+// contractLogsApp is the installed app whose logs the live contract check reads.
+const contractLogsApp = "zimaos-mcp"
 
 // contractRead is one GET covered by the live contract check (make contract).
 // Required lists dotted paths that must resolve in the response ("[]" = every array
@@ -41,6 +48,9 @@ const contractStoreApp = "jellyfin"
 type contractRead struct {
 	Key, Path, Accept string
 	Required          []string
+	// OwnTool marks a path that only a dedicated, argument-validating tool reads, so the
+	// raw-GET path guard does not apply to it.
+	OwnTool bool
 }
 
 var contractReads = []contractRead{
@@ -54,5 +64,6 @@ var contractReads = []contractRead{
 	{Key: "store_categories", Path: pathCategories, Required: []string{"data[].id", "data[].name", "data[].count"}},
 	{Key: "store_app", Path: pathStoreApp(contractStoreApp), Required: []string{"data.store_app_id", "data.title", "data.apps"}},
 	{Key: "store_compose", Path: pathStoreCompose(contractStoreApp), Accept: "application/yaml", Required: []string{"services"}},
+	{Key: "app_logs", Path: pathComposeLogs(contractLogsApp, 5), Required: []string{"data"}, OwnTool: true},
 	{Key: "version"},
 }
