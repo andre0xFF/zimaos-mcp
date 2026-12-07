@@ -75,6 +75,7 @@ func run(args []string) error {
 	s := tools.NewServer(zimaos.New(base, user, pass, nil), tools.Options{
 		Version:         version,
 		AllowRawGet:     os.Getenv("ZIMAOS_ALLOW_RAW_GET") == "1",
+		AllowLogs:       os.Getenv("ZIMAOS_ALLOW_LOGS") == "1",
 		AllowWrite:      os.Getenv("ZIMAOS_ALLOW_WRITE") == "1",
 		WriteTimeout:    tools.ParseWriteTimeout(os.Getenv("ZIMAOS_WRITE_TIMEOUT")),
 		AllowPrivileged: os.Getenv("ZIMAOS_ALLOW_PRIVILEGED") == "1",
@@ -85,6 +86,7 @@ func run(args []string) error {
 	}
 	slog.Info("starting", "version", version, "transport", transport,
 		"allow_write", os.Getenv("ZIMAOS_ALLOW_WRITE") == "1",
+		"allow_logs", os.Getenv("ZIMAOS_ALLOW_LOGS") == "1",
 		"allow_raw_get", os.Getenv("ZIMAOS_ALLOW_RAW_GET") == "1",
 		"allow_privileged", os.Getenv("ZIMAOS_ALLOW_PRIVILEGED") == "1")
 	if listen == "" {

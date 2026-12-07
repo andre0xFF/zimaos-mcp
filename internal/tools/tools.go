@@ -87,6 +87,8 @@ type Options struct {
 	Version string
 	// AllowRawGet registers the zimaos_api_get debug tool.
 	AllowRawGet bool
+	// AllowLogs registers the zimaos_app_logs tool; app logs can contain secrets.
+	AllowLogs bool
 	// AllowWrite registers the app install/remove/control tools.
 	AllowWrite bool
 	// WriteTimeout bounds how long write tools wait for the app to settle;
@@ -115,8 +117,12 @@ func NewServer(c *zimaos.Client, opts Options) *mcp.Server {
 
 	addVersion(s, c)
 	addStore(s, c)
+	addStoreDetail(s, c)
 	if opts.AllowRawGet {
 		addRawGet(s, c)
+	}
+	if opts.AllowLogs {
+		addLogs(s, c)
 	}
 	if opts.AllowWrite {
 		timeout := opts.WriteTimeout
