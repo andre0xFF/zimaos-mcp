@@ -154,3 +154,43 @@ func TestIsSecretKey(t *testing.T) {
 		}
 	}
 }
+
+func TestRedactComposeReviewedLeakShapes(t *testing.T) {
+	cases := map[string]string{
+		"flag after flag":      "command: mysqld --verbose --password S3\n",
+		"flag after flag 2":    "command: run -v --token S4\n",
+		"sh -c list":           "command: [\"sh\", \"-c\", \"app --verbose --password S6\"]\n",
+		"list flag after flag": "command: [app, --verbose, --password, S6]\n",
+		"quoted value":         "command: app --password \"S6 with space\" --x\n",
+		"curl user":            "command: curl -s -u admin:S6 http://h\n",
+		"env anchor":           "x-env: &env {DB_PASS: S1}\nservices:\n  a:\n    environment: *env\n",
+		"env merge":            "x-env: &env {DB_PASS: S1}\nservices:\n  a:\n    environment:\n      <<: *env\n      X: y\n",
+		"command alias":        "x-c: &c \"--password S8\"\nservices:\n  a:\n    command: *c\n",
+		"url slash password":   "labels:\n  db: postgres://u:S9/cd@host/db\n",
+		"url slash in command": "command: run postgres://u:S9/cd@host/db\n",
+	}
+	for name, in := range cases {
+		t.Run(name, func(t *testing.T) {
+			out, err := redactCompose([]byte(in))
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := string(out)
+			for _, secret := range []string{"S1", "S3", "S4", "S6", "S8", "S9", "S6 with space", "cd@"} {
+				if strings.Contains(got, secret) {
+					t.Errorf("secret %q survived:\n%s", secret, got)
+				}
+			}
+			if strings.Contains(got, "!!merge") {
+				t.Errorf("merge tag leaked into output:\n%s", got)
+			}
+		})
+	}
+}
+
+func TestRedactComposeNestedAliasesTerminate(t *testing.T) {
+	in := "a: &a [x, x, x, x]\nb: &b [*a, *a, *a, *a]\nc: &c [*b, *b, *b, *b]\nd: &d [*c, *c, *c, *c]\ne: [*d, *d, *d, *d]\n"
+	if _, err := redactCompose([]byte(in)); err != nil {
+		t.Fatal(err)
+	}
+}
