@@ -54,3 +54,6 @@ smoke: build
 # Check the working tree against the live box: test, smoke, contract. The live canary runs only when confirm is given.
 dev-check confirm="" flags="": test smoke contract
     @if [ -n "{{ confirm }}" ]; then {{ just_executable() }} canary "{{ confirm }}" {{ flags }}; else echo "dev-check: read-only (pass a confirm host to also run the live canary)"; fi
+
+# Single local entrypoint, same checks as CI.
+ci: test

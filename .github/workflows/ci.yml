@@ -1,6 +1,6 @@
 # CI
 #
-# What it does: Runs the project tests (`make test`: go vet and go test
+# What it does: Runs the project tests (`just test`: go vet and go test
 # with the race detector). It tells you if a change breaks the code.
 #
 # When it runs:
@@ -27,4 +27,5 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-      - run: make test
+      - uses: extractions/setup-just@v3
+      - run: just test
