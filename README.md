@@ -30,10 +30,15 @@ in a row, or is listed and then disappears from appgrid; other statuses keep wai
 | `zimaos_disks` | `GET /v2/local_storage/disk` |
 | `zimaos_storage` | `GET /v2/local_storage/storage` |
 | `zimaos_raid` | `GET /v2/local_storage/raid` |
+| `zimaos_mounts` | `GET /v2/local_storage/mount` (trimmed; pseudo-filesystems and container overlays hidden) |
 | `zimaos_apps` | `GET /v2/app_management/web/appgrid` (trimmed) |
 | `zimaos_version` | probes `/v2/zimaos/zimaos/version`, `/v1/sys/version`, `/v1/sys/version/current`, `/v2/zimaos/info`. Uses the first that answers 200 |
+| `zimaos_apps_upgradable` | `GET /v2/app_management/apps/upgradable` (trimmed). Installed apps with a store update: `store_app_id`, title, status, `type`, `current_version`, `target_version` |
 | `zimaos_store_apps(query, category)` | `GET /v2/app_management/apps` (optional `?category=`). Filters by `query`. Returns at most 100 apps with `store_app_id`, title, category, tagline, port and `installed`. Use the `store_app_id` with `zimaos_app_install_store` |
 | `zimaos_app_containers(name)` | `GET /v2/app_management/compose/{name}/containers`. Per service: container name, image, state, status, health, exit code. Drops env, labels and mounts |
+| `zimaos_app_logs(name, lines)` (needs `ZIMAOS_ALLOW_LOGS=1`) | `GET /v2/app_management/compose/{name}/logs?lines=N`. Plain-text tail of an installed app's logs. `lines` defaults to 100 (max 500); output is capped at 64 KiB. Logs are app output and may contain sensitive data |
+| `zimaos_store_categories` | `GET /v2/app_management/categories`. Returns each category's id, name, description and app count. Use a name as `category` of `zimaos_store_apps` |
+| `zimaos_store_app_detail(store_app_id)` | `GET /v2/app_management/apps/{store_app_id}`. Returns description (capped at 2000 characters), version, image, and the ports, volumes and env variable names with their descriptions. It never returns env values. Use before `zimaos_app_install_store` |
 
 ### Raw GET (opt-in, debugging)
 
@@ -77,7 +82,7 @@ Auth: logs in at `POST /v1/users/login` on first use, keeps the token in memory,
 
 Any MCP client can start the binary as a stdio server. Give it the command (the absolute path to `zimaos-mcp`)
 and these env vars: `ZIMAOS_URL`, `ZIMAOS_USERNAME`, `ZIMAOS_PASSWORD`, plus the optional `ZIMAOS_ALLOW_WRITE`,
-`ZIMAOS_WRITE_TIMEOUT`, `ZIMAOS_ALLOW_PRIVILEGED` and `ZIMAOS_ALLOW_RAW_GET`.
+`ZIMAOS_WRITE_TIMEOUT`, `ZIMAOS_ALLOW_PRIVILEGED`, `ZIMAOS_ALLOW_RAW_GET` and `ZIMAOS_ALLOW_LOGS`.
 
 Generic `mcpServers` JSON, accepted by most clients (Cursor, Claude Desktop, Cline and others):
 
@@ -111,6 +116,7 @@ Optional env vars, added with more `-e` flags (or in the `env` block):
 | `ZIMAOS_WRITE_TIMEOUT=300s` | Wait time of write tools. Default `120s`. |
 | `ZIMAOS_ALLOW_PRIVILEGED=1` | Disables the compose safety check. |
 | `ZIMAOS_ALLOW_RAW_GET=1` | Registers `zimaos_api_get`. |
+| `ZIMAOS_ALLOW_LOGS=1` | Registers `zimaos_app_logs`. |
 | `ZIMAOS_LOG_LEVEL` | `debug`, `info` (default), `warn` or `error`. |
 | `ZIMAOS_LOG_FORMAT` | `text` (default) or `json`. |
 
@@ -138,6 +144,7 @@ Prerequisites:
    - `ZIMAOS_URL`, `ZIMAOS_USERNAME`, `ZIMAOS_PASSWORD`: required. The server logs in to ZimaOS with these.
    - `ZIMAOS_MCP_TOKEN`: set a long random string. Clients must send it as a bearer token.
    - `ZIMAOS_ALLOW_RAW_GET`: leave empty, or set to `1` to enable the `zimaos_api_get` debug tool.
+   - `ZIMAOS_ALLOW_LOGS`: leave empty, or set to `1` to enable the `zimaos_app_logs` tool.
    - `ZIMAOS_ALLOW_WRITE`: leave empty for read-only tools, or set to `1` to enable the write tools.
 4. Start the app. Port `8080` serves MCP at `/mcp`. The app has no web interface: its open button shows `/healthz`, which returns `ok`.
 
@@ -184,6 +191,7 @@ Run `claude mcp list` to check the connection.
 - Set `ZIMAOS_MCP_TOKEN`. Without it, `/mcp` accepts any client.
 - Write tools are off unless `ZIMAOS_ALLOW_WRITE=1`. Keep them off if you only need to read.
 - `zimaos_api_get` is off unless `ZIMAOS_ALLOW_RAW_GET=1`. It refuses compose and user endpoints.
+- `zimaos_app_logs` is off unless `ZIMAOS_ALLOW_LOGS=1`. App logs can contain tokens, database URLs and env dumps.
 - The compose safety check stays on unless `ZIMAOS_ALLOW_PRIVILEGED=1`.
 - This repository holds no credentials. Set them only as environment variables on the app or the client.
 
@@ -257,6 +265,8 @@ Live API contract check (GET only, plus login; does not change the box):
 
     make contract           # compare the live box with the recorded shapes
     make contract-update    # re-record shapes, redacted fixtures and the version
+
+`make contract` reads the logs of an installed app named `zimaos-mcp` (like the store check assumes `jellyfin`), so install this server under that name or the `app_logs` check returns 404.
 
 Both need `ZIMAOS_URL`, `ZIMAOS_USERNAME` and `ZIMAOS_PASSWORD`, from the environment or from the env file
 `$(CONTRACT_ENV)` (default `~/.config/zimaos-mcp/contract.env`, sourced and never printed).

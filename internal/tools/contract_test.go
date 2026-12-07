@@ -57,7 +57,7 @@ func optsFor(key string) shapeOpts {
 		return composeShapeOpts
 	case "app_containers": // keyed by compose service name; Labels vary per image
 		return shapeOpts{collapseKeys: map[string]bool{"containers": true, "Labels": true}}
-	case "store_apps": // data.list[].apps is keyed by store app id
+	case "store_apps", "store_app": // apps is keyed by service name
 		return shapeOpts{collapseKeys: map[string]bool{"apps": true}}
 	}
 	return shapeOpts{}
@@ -139,7 +139,7 @@ func fetchAll(t *testing.T, c *zimaos.Client) []recording {
 		}
 		// checkRawPath guards the user-supplied paths of zimaos_api_get. An AppPath read is
 		// curated here and recorded through the default-deny redaction, so it is exempt.
-		if err := checkRawPath(r.Path); err != nil && r.AppPath == nil {
+		if err := checkRawPath(r.Path); err != nil && r.AppPath == nil && !r.OwnTool {
 			t.Fatalf("%s: %s is not recordable: %v", r.Key, r.Path, err)
 		}
 		raw, err := c.Do(ctx, http.MethodGet, r.Path, nil, "", r.Accept)

@@ -72,7 +72,12 @@ func fakeZima(override map[string]http.HandlerFunc) *httptest.Server {
 		"/v2/local_storage/raid":                      `{"data":[]}`,
 		"/v2/app_management/web/appgrid":              `{"data":[{"name":"petio","title":"Petio","status":"running","app_type":"v2app","port":"7777","scheme":"http","store_app_id":"petio","icon":"x"}]}`,
 		"/v2/app_management/apps":                     storeFixtureLive,
+		"/v2/app_management/apps/petio":               `{"data":{"store_app_id":"petio","title":{"en_US":"Petio"},"main":"petio","apps":{"petio":{"image":"x/petio:1","envs":[{"container":"TZ","description":{"en_US":"Zone"}}]}}}}`,
+		"/v2/app_management/categories":               `{"data":[{"count":1,"description":"Media Apps","font":"x","id":6,"name":"Media"}]}`,
 		"/v2/zimaos/zimaos/version":                   `{"data":"1.5.0"}`,
+		"/v2/app_management/compose/petio/logs":       `{"data":"started\nlistening\n"}`,
+		"/v2/app_management/apps/upgradable":          `{"data":[{"store_app_id":"petio","title":"Petio","icon":"x","type":"v2app","status":"running","version":"1","current_version":"1","target_version":"2","release_note":"n"}]}`,
+		"/v2/local_storage/mount":                     `{"data":[{"id":1,"mount_point":"/DATA","options":"rw"}]}`,
 		"/v2/app_management/compose/petio/containers": `{"data":{"containers":{"petio":{"Name":"petio-1","State":"running","Health":"healthy"}}}}`,
 	}
 	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -149,7 +154,9 @@ func callTool(t *testing.T, cs *mcp.ClientSession, name string, args map[string]
 var readToolsWithArgs = []string{"zimaos_app_containers"}
 
 var readTools = []string{"zimaos_disks", "zimaos_raid", "zimaos_storage", "zimaos_store_apps",
-	"zimaos_system_hardware", "zimaos_system_utilization", "zimaos_version", "zimaos_apps"}
+	"zimaos_store_categories", "zimaos_store_app_detail", "zimaos_system_hardware", "zimaos_system_utilization", "zimaos_version", "zimaos_apps", "zimaos_apps_upgradable", "zimaos_mounts"}
+
+const logsTool = "zimaos_app_logs"
 
 func qaContains(l []string, s string) bool {
 	return slices.Contains(l, s)
@@ -162,6 +169,12 @@ func TestStdioToolListDefaultAndFlags(t *testing.T) {
 	sort.Strings(want)
 	if got := qaToolNames(t, qaSession(t, srv.URL)); strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Fatalf("default tools = %v, want %v", got, want)
+	}
+	if qaContains(qaToolNames(t, qaSession(t, srv.URL)), logsTool) {
+		t.Error("logs tool registered without ZIMAOS_ALLOW_LOGS=1")
+	}
+	if got := qaToolNames(t, qaSession(t, srv.URL, "ZIMAOS_ALLOW_LOGS=1")); !qaContains(got, logsTool) || qaContains(got, "zimaos_api_get") {
+		t.Errorf("logs flag only: %v", got)
 	}
 	got := qaToolNames(t, qaSession(t, srv.URL, "ZIMAOS_ALLOW_RAW_GET=1"))
 	if !qaContains(got, "zimaos_api_get") || qaContains(got, "zimaos_app_remove") {
@@ -183,7 +196,11 @@ func TestStdioReadTools(t *testing.T) {
 	defer srv.Close()
 	cs := qaSession(t, srv.URL)
 	for _, n := range readTools {
-		out, isErr := callTool(t, cs, n, nil)
+		var args map[string]any
+		if n == "zimaos_store_app_detail" {
+			args = map[string]any{"store_app_id": "petio"}
+		}
+		out, isErr := callTool(t, cs, n, args)
 		if isErr || out == "" {
 			t.Errorf("%s: isError=%v out=%q", n, isErr, out)
 		}
@@ -198,8 +215,21 @@ func TestStdioReadTools(t *testing.T) {
 	if out, _ := callTool(t, cs, "zimaos_apps", nil); strings.Contains(out, "icon") || !strings.Contains(out, `"store_app_id":"petio"`) {
 		t.Errorf("apps = %s", out)
 	}
+	if out, _ := callTool(t, cs, "zimaos_mounts", nil); strings.Contains(out, "options") || !strings.Contains(out, `"mount_point":"/DATA"`) {
+		t.Errorf("mounts = %s", out)
+	}
+	if out, _ := callTool(t, cs, "zimaos_apps_upgradable", nil); strings.Contains(out, "icon") || strings.Contains(out, "release_note") || !strings.Contains(out, `"target_version":"2"`) {
+		t.Errorf("upgradable = %s", out)
+	}
 	if out, _ := callTool(t, cs, "zimaos_store_apps", map[string]any{"query": "petio"}); !strings.Contains(out, `"installed":true`) {
 		t.Errorf("store = %s", out)
+	}
+	cs = qaSession(t, srv.URL, "ZIMAOS_ALLOW_LOGS=1")
+	if out, isErr := callTool(t, cs, logsTool, map[string]any{"name": "petio", "lines": 2}); isErr || out != "started\nlistening\n" {
+		t.Errorf("logs = %q (isError=%v)", out, isErr)
+	}
+	if _, isErr := callTool(t, cs, logsTool, map[string]any{"name": "../etc"}); !isErr {
+		t.Error("logs accepted an invalid app name")
 	}
 	if out, _ := callTool(t, cs, "zimaos_version", nil); out != `"1.5.0"` {
 		t.Errorf("version = %s", out)

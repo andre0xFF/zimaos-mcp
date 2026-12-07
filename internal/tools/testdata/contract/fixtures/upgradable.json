@@ -1,0 +1,92 @@
+{
+  "data": [
+    {
+      "current_version": "s217",
+      "icon": "s74",
+      "release_note": "s215",
+      "status": "idle",
+      "store_app_id": "s71",
+      "target_version": "s216",
+      "title": "s73",
+      "type": "app",
+      "version": "s216"
+    },
+    {
+      "current_version": "s220",
+      "icon": "s101",
+      "release_note": "s218",
+      "status": "idle",
+      "store_app_id": "s100",
+      "target_version": "s219",
+      "title": "s102",
+      "type": "app",
+      "version": "s219"
+    },
+    {
+      "current_version": "s217",
+      "icon": "s75",
+      "release_note": "s222",
+      "status": "idle",
+      "store_app_id": "s78",
+      "target_version": "s221",
+      "title": "s79",
+      "type": "app",
+      "version": "s221"
+    },
+    {
+      "current_version": "s217",
+      "icon": "s180",
+      "release_note": "s224",
+      "status": "idle",
+      "store_app_id": "s177",
+      "target_version": "s223",
+      "title": "s179",
+      "type": "app",
+      "version": "s223"
+    },
+    {
+      "current_version": "s217",
+      "icon": "s80",
+      "release_note": "s226",
+      "status": "idle",
+      "store_app_id": "s82",
+      "target_version": "s225",
+      "title": "s84",
+      "type": "app",
+      "version": "s225"
+    },
+    {
+      "current_version": "s229",
+      "icon": "s105",
+      "release_note": "s227",
+      "status": "idle",
+      "store_app_id": "s104",
+      "target_version": "s228",
+      "title": "s107",
+      "type": "app",
+      "version": "s228"
+    },
+    {
+      "current_version": "s217",
+      "icon": "s93",
+      "release_note": "s231",
+      "status": "idle",
+      "store_app_id": "s89",
+      "target_version": "s230",
+      "title": "s91",
+      "type": "app",
+      "version": "s230"
+    },
+    {
+      "current_version": "s217",
+      "icon": "s147",
+      "release_note": "s232",
+      "status": "idle",
+      "store_app_id": "s148",
+      "target_version": "s233",
+      "title": "s146",
+      "type": "app",
+      "version": "s233"
+    }
+  ]
+}

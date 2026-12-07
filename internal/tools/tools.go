@@ -80,6 +80,32 @@ func keep(keys ...string) func(any) any {
 	}
 }
 
+var mountFields = []string{"id", "source", "mount_point", "fstype"}
+
+var hiddenMountTypes = map[string]bool{
+	"overlay": true, "nsfs": true, "proc": true, "sysfs": true, "cgroup": true, "cgroup2": true,
+	"bpf": true, "debugfs": true, "tracefs": true, "securityfs": true, "configfs": true,
+	"fusectl": true, "pstore": true, "devpts": true, "mqueue": true, "hugetlbfs": true,
+	"devtmpfs": true, "tmpfs": true, "squashfs": true,
+}
+
+// mountsView drops pseudo and container filesystems, then keeps only mountFields.
+func mountsView(v any) any {
+	list, ok := v.([]any)
+	if !ok {
+		return v
+	}
+	real := make([]any, 0, len(list))
+	for _, it := range list {
+		m, _ := it.(map[string]any)
+		if t, _ := m["fstype"].(string); hiddenMountTypes[t] {
+			continue
+		}
+		real = append(real, it)
+	}
+	return keep(mountFields...)(real)
+}
+
 // Options selects the opt-in tool groups. The zero value registers only the
 // read-only tools.
 type Options struct {
@@ -87,6 +113,8 @@ type Options struct {
 	Version string
 	// AllowRawGet registers the zimaos_api_get debug tool.
 	AllowRawGet bool
+	// AllowLogs registers the zimaos_app_logs tool; app logs can contain secrets.
+	AllowLogs bool
 	// AllowWrite registers the app install/remove/control tools.
 	AllowWrite bool
 	// WriteTimeout bounds how long write tools wait for the app to settle;
@@ -107,14 +135,23 @@ func NewServer(c *zimaos.Client, opts Options) *mcp.Server {
 	addGet(s, c, "zimaos_disks", "Physical disks with model, size, health, temperature, partitions.", pathDisk, nil)
 	addGet(s, c, "zimaos_storage", "Storage volumes: mount point, filesystem, size/used/avail, health.", pathStorage, nil)
 	addGet(s, c, "zimaos_raid", "RAID arrays configured on the host.", pathRaid, nil)
+	addGet(s, c, "zimaos_mounts", "Mounted filesystems: id, source, mount point and filesystem type. Kernel pseudo-filesystems and container overlays (overlay, nsfs, proc, sysfs, cgroup, tmpfs, ...) and mount options are omitted.", pathMount,
+		mountsView)
 	addGet(s, c, "zimaos_apps", "Installed apps with name, title, status, port and store id.", pathAppgrid,
 		keep("name", "title", "status", "app_type", "port", "scheme", "store_app_id"))
+
+	addGet(s, c, "zimaos_apps_upgradable", "Installed apps with a store update available: store_app_id, title, status, type, current_version and target_version.", pathUpgradable,
+		keep(upgradableFields...))
 
 	addVersion(s, c)
 	addStore(s, c)
 	addContainers(s, c)
+	addStoreDetail(s, c)
 	if opts.AllowRawGet {
 		addRawGet(s, c)
+	}
+	if opts.AllowLogs {
+		addLogs(s, c)
 	}
 	if opts.AllowWrite {
 		timeout := opts.WriteTimeout

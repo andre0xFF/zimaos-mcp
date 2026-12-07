@@ -1,0 +1,64 @@
+{
+  "data": {
+    "apps": {
+      "*": {
+        "devices": "null",
+        "envs": [
+          {
+            "container": "string",
+            "description": {
+              "*": "string"
+            }
+          }
+        ],
+        "image": "string",
+        "ports": [
+          {
+            "container": "string",
+            "description": {
+              "*": "string"
+            }
+          }
+        ],
+        "volumes": [
+          {
+            "container": "string",
+            "description": {
+              "*": "string"
+            }
+          }
+        ]
+      }
+    },
+    "architectures": [
+      "string"
+    ],
+    "author": "string",
+    "category": "string",
+    "description": {
+      "*": "string"
+    },
+    "developer": "string",
+    "icon": "string",
+    "index": "string",
+    "main": "string",
+    "port_map": "string",
+    "release_note": "string",
+    "scheme": "string",
+    "screenshot_link": [
+      "string"
+    ],
+    "store_app_id": "string",
+    "tagline": {
+      "*": "string"
+    },
+    "thumbnail": "string",
+    "tips": {
+      "before_install": "null"
+    },
+    "title": {
+      "*": "string"
+    },
+    "version": "string"
+  }
+}
