@@ -73,6 +73,8 @@ Auth: logs in at `POST /v1/users/login` on first use, keeps the token in memory,
 
 ## Install
 
+Task runner: [just](https://github.com/casey/just) 1.39+ (`brew install just`, `cargo install just`, or your package manager).
+
     just build                    # needs Go 1.27.4+ (see go.mod); or: go build -o zimaos-mcp ./cmd/zimaos-mcp
     ./zimaos-mcp -version         # prints the build version and exits (no env vars needed)
 
@@ -269,7 +271,7 @@ Live API contract check (GET only, plus login; does not change the box):
 `just contract` reads the logs of an installed app named `zimaos-mcp` (like the store check assumes `jellyfin`), so install this server under that name or the `app_logs` check returns 404.
 
 Both need `ZIMAOS_URL`, `ZIMAOS_USERNAME` and `ZIMAOS_PASSWORD`, from the environment or from the env file
-`$(CONTRACT_ENV)` (default `~/.config/zimaos-mcp/contract.env`, sourced and never printed).
+`CONTRACT_ENV` (default `~/.config/zimaos-mcp/contract.env`, sourced and never printed).
 `just contract` fails when a required field is missing, or a recorded key is removed or changes type, and it
 names paths and types only, never a value. New keys are reported as information. `just contract-update`
 redacts by default (every string becomes `s<N>`, every number `0`, except a short per-endpoint allowlist),
@@ -298,13 +300,13 @@ parser and add a regression test from the new fixture; 4. bump the Compatibility
 Live write canary (human-run only, **changes the live box**):
 
     just canary zimaos.local                              # install, stop, start, restart, remove
-    just canary zimaos.local CANARY_FLAGS=-canary.failure # also check the failed-install verdict
-    just canary-cleanup CONFIRM=zimaos.local                      # remove a leftover canary
+    just canary zimaos.local -canary.failure                # also check the failed-install verdict
+    just canary-cleanup zimaos.local                              # remove a leftover canary
 
 It drives the real write code against the box in `ZIMAOS_URL` (credentials from the environment or
 `~/.config/zimaos-mcp/contract.env`, override with `CONTRACT_ENV=`). It only touches the throwaway apps
 `zimaos-mcp-canary` and `zimaos-mcp-canary-exits` (`alpine:3.20`, no ports, volumes or env, `restart: "no"`),
-refuses if one already exists, refuses unless `CONFIRM` equals the `ZIMAOS_URL` host, and removes its app on
+refuses if one already exists, refuses unless the host argument equals the `ZIMAOS_URL` host, and removes its app on
 failure or Ctrl-C. It never runs in `just test` or CI.
 
 Layout:

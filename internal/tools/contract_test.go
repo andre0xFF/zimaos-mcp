@@ -99,7 +99,7 @@ func contractClient(t *testing.T) (*zimaos.Client, *guardTransport) {
 	t.Helper()
 	liveEnv.url, liveEnv.user, liveEnv.pass = os.Getenv("ZIMAOS_URL"), os.Getenv("ZIMAOS_USERNAME"), os.Getenv("ZIMAOS_PASSWORD")
 	if liveEnv.url == "" || liveEnv.user == "" || liveEnv.pass == "" {
-		t.Fatal("ZIMAOS_URL, ZIMAOS_USERNAME and ZIMAOS_PASSWORD must be set (just contract reads them from $(CONTRACT_ENV))")
+		t.Fatal("ZIMAOS_URL, ZIMAOS_USERNAME and ZIMAOS_PASSWORD must be set (just contract reads them from CONTRACT_ENV)")
 	}
 	g := &guardTransport{next: http.DefaultTransport}
 	return zimaos.New(liveEnv.url, liveEnv.user, liveEnv.pass, &http.Client{Timeout: 30 * time.Second, Transport: g}), g

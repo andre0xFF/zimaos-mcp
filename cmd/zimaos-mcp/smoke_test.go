@@ -103,11 +103,14 @@ func TestSmokeMissingCredentials(t *testing.T) {
 
 // dev-check must reach the live canary only when confirm is set.
 func TestDevCheckCanaryIsConditionalOnConfirm(t *testing.T) {
-	m := regexp.MustCompile(`(?ms)^dev-check[^\n]*:[^\n]*\n((?:[ \t]+[^\n]*\n?)*)`).FindStringSubmatch(readFile(t, "justfile"))
+	m := regexp.MustCompile(`(?ms)^dev-check[^:\n]*:([^\n]*)\n((?:[ \t]+[^\n]*\n?)*)`).FindStringSubmatch(readFile(t, "justfile"))
 	if m == nil {
 		t.Fatal("justfile has no dev-check recipe")
 	}
-	for _, l := range strings.Split(m[1], "\n") {
+	if strings.Contains(m[1], "canary") {
+		t.Errorf("dev-check depends on the canary unconditionally: %s", m[1])
+	}
+	for _, l := range strings.Split(m[2], "\n") {
 		if strings.Contains(l, "canary") && !strings.Contains(l, `[ -n "{{ confirm }}" ]`) {
 			t.Errorf("dev-check line runs the canary without a CONFIRM guard: %s", l)
 		}

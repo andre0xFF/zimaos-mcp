@@ -17,7 +17,7 @@ env labels restored in `dist/`, empty env values, and author/developer in `meta.
     just contract
 
 Compares the live ZimaOS box with `internal/tools/testdata/contract/` (GET only, plus login; needs `ZIMAOS_URL`,
-`ZIMAOS_USERNAME` and `ZIMAOS_PASSWORD`, or the env file `$(CONTRACT_ENV)`). It must pass before a release tag. If
+`ZIMAOS_USERNAME` and `ZIMAOS_PASSWORD`, or the env file `CONTRACT_ENV`). It must pass before a release tag. If
 ZimaOS changed on purpose, run `just contract-update`, review `git diff internal/tools/testdata` and update the README
 "Compatibility" line.
 
