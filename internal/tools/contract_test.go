@@ -25,8 +25,8 @@ import (
 	"github.com/andre0xFF/zimaos-mcp/internal/zimaos"
 )
 
-// Live API contract check. Run with `make contract` (compare) or
-// `make contract-update` (re-record). It sends GET requests only, plus the
+// Live API contract check. Run with `just contract` (compare) or
+// `just contract-update` (re-record). It sends GET requests only, plus the
 // client's own login, to the ZimaOS box named by ZIMAOS_URL / ZIMAOS_USERNAME /
 // ZIMAOS_PASSWORD. Nothing it prints or writes contains a response value:
 // shapes hold keys and types, fixtures are default-deny redacted.
@@ -99,7 +99,7 @@ func contractClient(t *testing.T) (*zimaos.Client, *guardTransport) {
 	t.Helper()
 	liveEnv.url, liveEnv.user, liveEnv.pass = os.Getenv("ZIMAOS_URL"), os.Getenv("ZIMAOS_USERNAME"), os.Getenv("ZIMAOS_PASSWORD")
 	if liveEnv.url == "" || liveEnv.user == "" || liveEnv.pass == "" {
-		t.Fatal("ZIMAOS_URL, ZIMAOS_USERNAME and ZIMAOS_PASSWORD must be set (make contract reads them from $(CONTRACT_ENV))")
+		t.Fatal("ZIMAOS_URL, ZIMAOS_USERNAME and ZIMAOS_PASSWORD must be set (just contract reads them from $(CONTRACT_ENV))")
 	}
 	g := &guardTransport{next: http.DefaultTransport}
 	return zimaos.New(liveEnv.url, liveEnv.user, liveEnv.pass, &http.Client{Timeout: 30 * time.Second, Transport: g}), g
@@ -269,7 +269,7 @@ func TestContract(t *testing.T) {
 	for _, k := range keys {
 		golden, err := readJSONFile(filepath.Join(contractDir, "shapes", k+".json"))
 		if err != nil {
-			t.Errorf("%s: no recorded shape (%v); run make contract-update", k, err)
+			t.Errorf("%s: no recorded shape (%v); run just contract-update", k, err)
 			continue
 		}
 		d := diffShape(golden, shapes[k])

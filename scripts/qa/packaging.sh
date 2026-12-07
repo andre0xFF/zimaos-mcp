@@ -10,9 +10,9 @@ bad() { echo "FAIL  $*"; fail=1; }
 skip(){ echo "SKIP  $*"; }
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"; docker rm -f zqa-packaging >/dev/null 2>&1' EXIT
 
-make test >"$tmp/test.log" 2>&1 && ok "make test (vet + race)" || { bad "make test"; tail -20 "$tmp/test.log"; }
-make build VERSION=qa-ldflags >/dev/null 2>&1 && [ "$(./zimaos-mcp -version)" = qa-ldflags ] \
-  && ok "make build injects version via ldflags" || bad "version ldflags"
+just test >"$tmp/test.log" 2>&1 && ok "just test (vet + race)" || { bad "just test"; tail -20 "$tmp/test.log"; }
+VERSION=qa-ldflags just build >/dev/null 2>&1 && [ "$(./zimaos-mcp -version)" = qa-ldflags ] \
+  && ok "just build injects version via ldflags" || bad "version ldflags"
 
 if [ -z "${SKIP_DOCKER:-}" ] && docker info >/dev/null 2>&1; then
   docker build -q --build-arg VERSION=qa-img -t zimaos-mcp:qa . >/dev/null && ok "docker build" || bad "docker build"

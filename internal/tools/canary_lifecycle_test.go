@@ -2,7 +2,7 @@ package tools
 
 // Live write canary (OUTS-200): the lifecycle logic and its hermetic tests.
 // The live entry point is canary_test.go (build tag "canary"); this file runs
-// in `make test` against a fake ZimaOS only.
+// in `just test` against a fake ZimaOS only.
 
 import (
 	"bytes"
@@ -92,7 +92,7 @@ func canaryPreflight(ctx context.Context, w *writer, name string, yml []byte) er
 		return fmt.Errorf("preflight: %w", err)
 	}
 	if st != "" {
-		return fmt.Errorf("preflight: app %q already exists (status %q); no writes sent. Run `make canary-cleanup CONFIRM=<host>` first", name, st)
+		return fmt.Errorf("preflight: app %q already exists (status %q); no writes sent. Run `just canary-cleanup <host>` first", name, st)
 	}
 	return nil
 }
@@ -117,7 +117,7 @@ func removeIfPresent(ctx context.Context, w *writer, logf logFunc, name string) 
 		}
 	}
 	if err != nil {
-		return fmt.Errorf("cleanup %q failed: %w; remove it by hand with zimaos_app_remove or `make canary-cleanup CONFIRM=<host>`", name, err)
+		return fmt.Errorf("cleanup %q failed: %w; remove it by hand with zimaos_app_remove or `just canary-cleanup <host>`", name, err)
 	}
 	logf("cleanup: %q removed", name)
 	return nil
@@ -352,7 +352,7 @@ func TestCanaryRefusesWhenPresent(t *testing.T) {
 	f.apps[canaryHealthy] = "exited"
 	w := canaryWriter(t, f, 5*time.Second)
 	err := runCanary(context.Background(), w, t.Logf)
-	if err == nil || !strings.Contains(err.Error(), "already exists") || !strings.Contains(err.Error(), "make canary-cleanup") {
+	if err == nil || !strings.Contains(err.Error(), "already exists") || !strings.Contains(err.Error(), "just canary-cleanup") {
 		t.Fatalf("err = %v", err)
 	}
 	assertWrites(t, f.writeLog())
