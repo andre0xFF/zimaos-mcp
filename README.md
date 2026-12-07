@@ -34,6 +34,8 @@ in a row, or is listed and then disappears from appgrid; other statuses keep wai
 | `zimaos_version` | probes `/v2/zimaos/zimaos/version`, `/v1/sys/version`, `/v1/sys/version/current`, `/v2/zimaos/info`. Uses the first that answers 200 |
 | `zimaos_store_apps(query, category)` | `GET /v2/app_management/apps` (optional `?category=`). Filters by `query`. Returns at most 100 apps with `store_app_id`, title, category, tagline, port and `installed`. Use the `store_app_id` with `zimaos_app_install_store` |
 | `zimaos_app_logs(name, lines)` (needs `ZIMAOS_ALLOW_LOGS=1`) | `GET /v2/app_management/compose/{name}/logs?lines=N`. Plain-text tail of an installed app's logs. `lines` defaults to 100 (max 500); output is capped at 64 KiB. Logs are app output and may contain sensitive data |
+| `zimaos_store_categories` | `GET /v2/app_management/categories`. Returns each category's id, name, description and app count. Use a name as `category` of `zimaos_store_apps` |
+| `zimaos_store_app_detail(store_app_id)` | `GET /v2/app_management/apps/{store_app_id}`. Returns description (capped at 2000 characters), version, image, and the ports, volumes and env variable names with their descriptions. It never returns env values. Use before `zimaos_app_install_store` |
 
 ### Raw GET (opt-in, debugging)
 

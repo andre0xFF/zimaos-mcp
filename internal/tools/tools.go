@@ -114,6 +114,7 @@ func NewServer(c *zimaos.Client, opts Options) *mcp.Server {
 
 	addVersion(s, c)
 	addStore(s, c)
+	addStoreDetail(s, c)
 	if opts.AllowRawGet {
 		addRawGet(s, c)
 	}

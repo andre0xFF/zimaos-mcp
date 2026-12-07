@@ -55,7 +55,7 @@ func optsFor(key string) shapeOpts {
 	switch key {
 	case "store_compose":
 		return composeShapeOpts
-	case "store_apps": // data.list[].apps is keyed by store app id
+	case "store_apps", "store_app": // apps is keyed by service name
 		return shapeOpts{collapseKeys: map[string]bool{"apps": true}}
 	}
 	return shapeOpts{}

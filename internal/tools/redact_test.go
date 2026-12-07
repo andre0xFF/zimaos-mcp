@@ -14,6 +14,13 @@ var placeholderRE = regexp.MustCompile(`^s\d+$`)
 // storeAllow is the only data kept verbatim in appgrid and store responses.
 var storeAllow = setOf("status", "app_type", "scheme", "name", "store_app_id", "id", "category", "title", "tagline", "port_map", "port")
 
+// storeAppAllow extends storeAllow with the descriptive fields of one store app.
+var storeAppAllow = setOf("status", "app_type", "scheme", "name", "store_app_id", "id", "category", "title", "tagline", "port_map", "port",
+	"description", "container", "image", "version", "author", "developer", "main")
+
+// categoriesAllow keeps the public store category names and ids.
+var categoriesAllow = setOf("id", "name", "description")
+
 // appgridAllow is much narrower: names, ids, titles and ports of installed apps
 // fingerprint the owner's server, and the repo is public. Only enum-like fields stay.
 var appgridAllow = setOf("status", "app_type", "scheme")
@@ -21,8 +28,10 @@ var appgridAllow = setOf("status", "app_type", "scheme")
 // fixtureAllow maps a contract key to its allowlist. Keys not listed are fully
 // placeholdered (local_storage/*, sys/*, version, store compose).
 var fixtureAllow = map[string]map[string]bool{
-	"appgrid":    appgridAllow,
-	"store_apps": storeAllow,
+	"appgrid":          appgridAllow,
+	"store_apps":       storeAllow,
+	"store_app":        storeAppAllow,
+	"store_categories": categoriesAllow,
 }
 
 // storeListKeep caps data.list in the store fixture; the full catalogue (hundreds of

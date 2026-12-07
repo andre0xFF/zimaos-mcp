@@ -19,11 +19,13 @@ const (
 	pathAppgrid     = "/v2/app_management/web/appgrid"
 	pathStoreApps   = "/v2/app_management/apps"
 	pathCompose     = "/v2/app_management/compose"
+	pathCategories  = "/v2/app_management/categories"
 )
 
 var versionCandidates = []string{"/v2/zimaos/zimaos/version", "/v1/sys/version", "/v1/sys/version/current", "/v2/zimaos/info"}
 
 func pathStoreCompose(id string) string { return pathStoreApps + "/" + url.PathEscape(id) + "/compose" }
+func pathStoreApp(id string) string     { return pathStoreApps + "/" + url.PathEscape(id) }
 func pathComposeApp(name string) string { return pathCompose + "/" + name }
 func pathComposeStatus(name string) string {
 	return pathComposeApp(name) + "/status"
@@ -59,6 +61,8 @@ var contractReads = []contractRead{
 	{Key: "raid", Path: pathRaid, Required: []string{"data"}},
 	{Key: "appgrid", Path: pathAppgrid, Required: []string{"data[].name", "data[].status"}},
 	{Key: "store_apps", Path: pathStoreApps, Required: []string{"data.list[].store_app_id"}},
+	{Key: "store_categories", Path: pathCategories, Required: []string{"data[].id", "data[].name", "data[].count"}},
+	{Key: "store_app", Path: pathStoreApp(contractStoreApp), Required: []string{"data.store_app_id", "data.title", "data.apps"}},
 	{Key: "store_compose", Path: pathStoreCompose(contractStoreApp), Accept: "application/yaml", Required: []string{"services"}},
 	{Key: "app_logs", Path: pathComposeLogs(contractLogsApp, 5), Required: []string{"data"}, OwnTool: true},
 	{Key: "version"},
