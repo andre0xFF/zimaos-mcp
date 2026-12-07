@@ -112,10 +112,12 @@ Auth: logs in at `POST /v1/users/login` on first use, keeps the token in memory,
 
 ## Install
 
-    make build                    # needs Go 1.27.4+ (see go.mod); or: go build -o zimaos-mcp ./cmd/zimaos-mcp
+Task runner: [just](https://github.com/casey/just) 1.39+ (`brew install just`, `cargo install just`, or your package manager).
+
+    just build                    # needs Go 1.27.4+ (see go.mod); or: go build -o zimaos-mcp ./cmd/zimaos-mcp
     ./zimaos-mcp -version         # prints the build version and exits (no env vars needed)
 
-`make test` runs `go vet` and `go test -race`. `make cover` prints coverage.
+`just test` runs `go vet` and `go test -race`. `just cover` prints coverage.
 
 ## Connect a client over stdio
 
@@ -239,9 +241,9 @@ Run `claude mcp list` to check the connection.
 
 ## Release flow
 
-0. Run `make contract` against the box (see Development) and do not tag if it fails. Then, if `internal/tools/writes.go` or `internal/zimaos/client.go` changed since the last tag, or the box's ZimaOS version changed, run the live write canary: `make canary CONFIRM=zimaos.local` (see Development).
+0. Run `just contract` against the box (see Development) and do not tag if it fails. Then, if `internal/tools/writes.go` or `internal/zimaos/client.go` changed since the last tag, or the box's ZimaOS version changed, run the live write canary: `just canary zimaos.local` (see Development).
 1. Pick a version, for example `0.1.1`, and tag it: `git tag v0.1.1`.
-2. Build and push the multi-arch image: `make image-push IMAGE=ghcr.io/andre0xff/zimaos-mcp VERSION=0.1.1`.
+2. Build and push the multi-arch image: `IMAGE=ghcr.io/andre0xff/zimaos-mcp VERSION=0.1.1 just image-push`.
 3. In `store/Apps/zimaos-mcp/docker-compose.yml`, set the image tag and `x-casaos.version` to the same version.
 4. Rebuild the store: `BASE_URL=<BASE_URL> ./scripts/build_dist.sh`. The `Build store` GitHub workflow does the same on a push to `main` that changes `store/**`.
 5. Publish the new `dist/` folder at `<BASE_URL>`.
@@ -262,8 +264,8 @@ By default the server speaks MCP over stdio. Set `ZIMAOS_MCP_LISTEN` (e.g. `:808
 
 ## Container image
 
-    make image                                   # local build, tagged ghcr.io/owner/zimaos-mcp:<git version>
-    make image-push IMAGE=ghcr.io/andre0xff/zimaos-mcp VERSION=0.1.0    # multi-arch (amd64+arm64) push
+    just image                                   # local build, tagged ghcr.io/owner/zimaos-mcp:<git version>
+    IMAGE=ghcr.io/andre0xff/zimaos-mcp VERSION=0.1.0 just image-push   # multi-arch (amd64+arm64) push
 
 The image runs as a non-root user, listens on `:8080` (`ZIMAOS_MCP_LISTEN`) and has a `/healthz` HEALTHCHECK. Registry: `ghcr.io`, always pushed with a pinned version tag (not only `latest`).
 
@@ -271,24 +273,24 @@ The image runs as a non-root user, listens on `:8080` (`ZIMAOS_MCP_LISTEN`) and 
 
 Everything here builds and runs **your working tree** on your machine against the box's API; nothing replaces the `zimaos-mcp` app already installed on the box.
 
-    make dev-check                           # test, smoke, contract: read-only
-    make dev-check CONFIRM=zimaos.local      # also runs the live canary: changes the box (throwaway app only)
+    just dev-check                           # test, smoke, contract: read-only
+    just dev-check zimaos.local      # also runs the live canary: changes the box (throwaway app only)
 
 Credentials (`ZIMAOS_URL`, `ZIMAOS_USERNAME`, `ZIMAOS_PASSWORD`) come from the environment or `~/.config/zimaos-mcp/contract.env`.
 
 | You changed | Run | Changes the box? |
 | --- | --- | --- |
-| anything | `make test` | no |
-| read tools or parsers | `make smoke` | no |
-| how the box's API is used | `make contract` | no |
-| write tools, client or policy | `make canary CONFIRM=zimaos.local` | yes, throwaway app only |
+| anything | `just test` | no |
+| read tools or parsers | `just smoke` | no |
+| how the box's API is used | `just contract` | no |
+| write tools, client or policy | `just canary zimaos.local` | yes, throwaway app only |
 | full end-to-end, as Claude Code uses it | register the local binary (below) | only if you call write tools |
 
-`make smoke` (`smoke.sh`) starts the binary with write, raw-GET, privileged and listen modes forced off, calls every read-only tool that needs no arguments, and exits non-zero on any error or missing response. It prints tool names, byte counts and error flags only.
+`just smoke` (`smoke.sh`) starts the binary with write, raw-GET, privileged and listen modes forced off, calls every read-only tool that needs no arguments, and exits non-zero on any error or missing response. It prints tool names, byte counts and error flags only.
 
 End-to-end with Claude Code:
 
-    make build
+    just build
     claude mcp add zimaos-dev -e ZIMAOS_URL=http://zimaos.local -e ZIMAOS_USERNAME=... -e ZIMAOS_PASSWORD=... -- "$PWD/zimaos-mcp"
 
 Add `-e ZIMAOS_ALLOW_WRITE=1` only when you need write tools, and try those on throwaway apps.
@@ -300,32 +302,32 @@ Add `-e ZIMAOS_ALLOW_WRITE=1` only when you need write tools, and try those on t
     go vet ./...
     go test ./... -race
 
-`make test` is hermetic: `net/http/httptest` mocks plus recorded, redacted ZimaOS responses in
+`just test` is hermetic: `net/http/httptest` mocks plus recorded, redacted ZimaOS responses in
 `internal/tools/testdata/contract/`. You do not need a ZimaOS instance, network or credentials.
 
 Live API contract check (GET only, plus login; does not change the box):
 
-    make contract           # compare the live box with the recorded shapes
-    make contract-update    # re-record shapes, redacted fixtures and the version
+    just contract           # compare the live box with the recorded shapes
+    just contract-update    # re-record shapes, redacted fixtures and the version
 
-`make contract` reads the logs of an installed app named `zimaos-mcp` (like the store check assumes `jellyfin`), so install this server under that name or the `app_logs` check returns 404.
+`just contract` reads the logs of an installed app named `zimaos-mcp` (like the store check assumes `jellyfin`), so install this server under that name or the `app_logs` check returns 404.
 
 Both need `ZIMAOS_URL`, `ZIMAOS_USERNAME` and `ZIMAOS_PASSWORD`, from the environment or from the env file
-`$(CONTRACT_ENV)` (default `~/.config/zimaos-mcp/contract.env`, sourced and never printed).
-`make contract` fails when a required field is missing, or a recorded key is removed or changes type, and it
-names paths and types only, never a value. New keys are reported as information. `make contract-update`
+`CONTRACT_ENV` (default `~/.config/zimaos-mcp/contract.env`, sourced and never printed).
+`just contract` fails when a required field is missing, or a recorded key is removed or changes type, and it
+names paths and types only, never a value. New keys are reported as information. `just contract-update`
 redacts by default (every string becomes `s<N>`, every number `0`, except a short per-endpoint allowlist),
 then re-reads what it wrote and deletes it if a live string, credential, host, IP or MAC is in it. After
 an update, review `git diff internal/tools/testdata` and update the "Compatibility" line above if
-`zimaos-version.txt` changed. ZimaOS does not expose its version over the API, so set `zimaos-version.txt` by hand after an OS update; `make contract-update` keeps it. The endpoint list lives in `internal/tools/endpoints.go`.
+`zimaos-version.txt` changed. ZimaOS does not expose its version over the API, so set `zimaos-version.txt` by hand after an OS update; `just contract-update` keeps it. The endpoint list lives in `internal/tools/endpoints.go`.
 
 Scheduled drift detection (OUTS-198), two independent jobs:
 
 - **Upstream watch** (`.github/workflows/api-watch.yml`, weekly + `workflow_dispatch`, no secrets, no box): fails when
   the latest `IceWhaleTech/ZimaOS` release differs from `internal/tools/testdata/contract/upstream-release.txt`
-  ("new ZimaOS release: run `make contract`"), or when an IceWhale OpenAPI spec URL answers 200 again (they all 404 today).
+  ("new ZimaOS release: run `just contract`"), or when an IceWhale OpenAPI spec URL answers 200 again (they all 404 today).
 - **Live contract autopilot** (Multica, agent Operator, Mondays 08:00 `Europe/Lisbon`, runs on the daemon host that
-  can reach the box): runs `make contract` and, only on drift, creates one unassigned `backlog` issue
+  can reach the box): runs `just contract` and, only on drift, creates one unassigned `backlog` issue
   `ZimaOS API drift <date> (<old>→<new>)` holding the shape diff, failing required paths and versions.
 
 Create the credentials file on the daemon host (keys only, never commit or echo it):
@@ -333,21 +335,21 @@ Create the credentials file on the daemon host (keys only, never commit or echo 
     mkdir -p ~/.config/zimaos-mcp && install -m 600 /dev/null ~/.config/zimaos-mcp/contract.env
     # then edit it to contain: ZIMAOS_URL=...  ZIMAOS_USERNAME=...  ZIMAOS_PASSWORD=...
 
-Fix loop for a drift issue: 1. `make contract-update`; 2. review `git diff internal/tools/testdata`; 3. adapt the
+Fix loop for a drift issue: 1. `just contract-update`; 2. review `git diff internal/tools/testdata`; 3. adapt the
 parser and add a regression test from the new fixture; 4. bump the Compatibility line (and `upstream-release.txt`);
 5. merge to `main` and push.
 
 Live write canary (human-run only, **changes the live box**):
 
-    make canary CONFIRM=zimaos.local                              # install, stop, start, restart, remove
-    make canary CONFIRM=zimaos.local CANARY_FLAGS=-canary.failure # also check the failed-install verdict
-    make canary-cleanup CONFIRM=zimaos.local                      # remove a leftover canary
+    just canary zimaos.local                              # install, stop, start, restart, remove
+    just canary zimaos.local -canary.failure                # also check the failed-install verdict
+    just canary-cleanup zimaos.local                              # remove a leftover canary
 
 It drives the real write code against the box in `ZIMAOS_URL` (credentials from the environment or
 `~/.config/zimaos-mcp/contract.env`, override with `CONTRACT_ENV=`). It only touches the throwaway apps
 `zimaos-mcp-canary` and `zimaos-mcp-canary-exits` (`alpine:3.20`, no ports, volumes or env, `restart: "no"`),
-refuses if one already exists, refuses unless `CONFIRM` equals the `ZIMAOS_URL` host, and removes its app on
-failure or Ctrl-C. It never runs in `make test` or CI.
+refuses if one already exists, refuses unless the host argument equals the `ZIMAOS_URL` host, and removes its app on
+failure or Ctrl-C. It never runs in `just test` or CI.
 
 Layout:
 

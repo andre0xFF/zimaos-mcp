@@ -5,20 +5,20 @@
 # get a notice. It has two checks:
 #   1. The latest IceWhaleTech/ZimaOS release must equal the version in
 #      `internal/tools/testdata/contract/upstream-release.txt`. If not,
-#      run `make contract`, then update that file.
+#      run `just contract`, then update that file.
 #   2. The IceWhale OpenAPI spec files must still be unpublished
 #      (HTTP status other than 200). If one is published, run
-#      `make contract` and compare it with the recorded API.
+#      `just contract` and compare it with the recorded API.
 #
 # When it runs: every Monday at 08:00 UTC, or manually from the Actions tab.
 #
 # Needs: no secrets and no access to a ZimaOS device. The live API check
-# is the separate `make contract` autopilot.
+# is the separate `just contract` autopilot.
 
 name: API watch
 
 # Weekly upstream drift check (OUTS-198). No secrets, no ZimaOS box. The live check is
-# the `make contract` autopilot, which runs on a host that can reach the box.
+# the `just contract` autopilot, which runs on a host that can reach the box.
 on:
   schedule:
     - cron: "0 8 * * 1"
@@ -43,7 +43,7 @@ jobs:
           recorded="${recorded#v}"
           echo "latest=$latest recorded=$recorded"
           if [ -z "$latest" ] || [ "$latest" != "$recorded" ]; then
-            echo "::error::new ZimaOS release $latest (recorded $recorded): run \`make contract\`, then update internal/tools/testdata/contract/upstream-release.txt"
+            echo "::error::new ZimaOS release $latest (recorded $recorded): run \`just contract\`, then update internal/tools/testdata/contract/upstream-release.txt"
             exit 1
           fi
 
@@ -68,7 +68,7 @@ jobs:
             code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$base/$p" || echo 000)"
             echo "$code $p"
             if [ "$code" = 200 ]; then
-              echo "::error::upstream spec is available again: $base/$p (run \`make contract\` and consider oasdiff)"
+              echo "::error::upstream spec is available again: $base/$p (run \`just contract\` and consider oasdiff)"
               found=1
             fi
           done

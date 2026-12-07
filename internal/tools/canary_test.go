@@ -3,7 +3,7 @@
 package tools
 
 // Live write canary (OUTS-200). Changes the live box: installs, stops, starts,
-// restarts and removes a throwaway app. Run only via `make canary CONFIRM=<host>`.
+// restarts and removes a throwaway app. Run only via `just canary <host>`.
 
 import (
 	"context"

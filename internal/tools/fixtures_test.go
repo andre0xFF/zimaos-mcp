@@ -14,7 +14,7 @@ import (
 )
 
 // Parser tests on recorded, redacted ZimaOS responses (testdata/contract, written by
-// `make contract-update`). Hermetic: no network, no credentials.
+// `just contract-update`). Hermetic: no network, no credentials.
 
 func fixturePath(key string) string {
 	for _, ext := range []string{".json", ".yaml"} {
@@ -32,7 +32,7 @@ func fixture(t *testing.T, key string) []byte {
 	t.Helper()
 	p := fixturePath(key)
 	if p == "" {
-		t.Fatalf("no fixture for %s; run make contract-update", key)
+		t.Fatalf("no fixture for %s; run just contract-update", key)
 	}
 	b, err := os.ReadFile(p)
 	if err != nil {

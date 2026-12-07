@@ -12,8 +12,8 @@ Thanks for helping. This is a small Go MCP server for the ZimaOS HTTP API.
 ## Development
 
 ```sh
-make build   # build ./zimaos-mcp
-make test    # go vet + go test -race ./...
+just build   # build ./zimaos-mcp
+just test    # go vet + go test -race ./...
 ```
 
 Go version is pinned in `go.mod`. Add or update tests with your change. `cmd/zimaos-mcp/docs_test.go` checks that the README

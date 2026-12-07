@@ -47,7 +47,7 @@ const contractStoreApp = "jellyfin"
 // contractLogsApp is the installed app whose logs the live contract check reads.
 const contractLogsApp = "zimaos-mcp"
 
-// contractRead is one GET covered by the live contract check (make contract).
+// contractRead is one GET covered by the live contract check (just contract).
 // Required lists dotted paths that must resolve in the response ("[]" = every array
 // element), taken from what our parsers read. An empty Path with no AppPath is the
 // version probe. AppPath builds the path for one installed app, named by the first
