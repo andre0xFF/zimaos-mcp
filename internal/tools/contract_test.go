@@ -55,6 +55,8 @@ func optsFor(key string) shapeOpts {
 	switch key {
 	case "store_compose":
 		return composeShapeOpts
+	case "app_containers": // keyed by compose service name; Labels vary per image
+		return shapeOpts{collapseKeys: map[string]bool{"containers": true, "Labels": true}}
 	case "store_apps", "store_app": // apps is keyed by service name
 		return shapeOpts{collapseKeys: map[string]bool{"apps": true}}
 	}
@@ -121,14 +123,23 @@ func fetchAll(t *testing.T, c *zimaos.Client) []recording {
 	t.Helper()
 	ctx := context.Background()
 	var recs []recording
+	var firstApp string
 	for _, r := range contractReads {
-		if r.Path == "" {
+		if r.AppPath != nil {
+			if firstApp == "" {
+				t.Errorf("%s: appgrid listed no installed app to read it from", r.Key)
+				continue
+			}
+			r.Path = r.AppPath(firstApp)
+		} else if r.Path == "" {
 			if rec, ok := fetchVersion(t, ctx, c); ok {
 				recs = append(recs, rec)
 			}
 			continue
 		}
-		if err := checkRawPath(r.Path); err != nil && !r.OwnTool {
+		// checkRawPath guards the user-supplied paths of zimaos_api_get. An AppPath read is
+		// curated here and recorded through the default-deny redaction, so it is exempt.
+		if err := checkRawPath(r.Path); err != nil && r.AppPath == nil && !r.OwnTool {
 			t.Fatalf("%s: %s is not recordable: %v", r.Key, r.Path, err)
 		}
 		raw, err := c.Do(ctx, http.MethodGet, r.Path, nil, "", r.Accept)
@@ -142,8 +153,21 @@ func fetchAll(t *testing.T, c *zimaos.Client) []recording {
 			continue
 		}
 		recs = append(recs, recording{r.Key, raw, v, isYAML})
+		if r.Key == "appgrid" {
+			firstApp = firstAppName(v)
+		}
 	}
 	return recs
+}
+
+func firstAppName(appgrid any) string {
+	list, _ := dig(appgrid, "data").([]any)
+	for _, e := range list {
+		if name, _ := dig(e, "name").(string); validName(name) == nil {
+			return name
+		}
+	}
+	return ""
 }
 
 // fetchVersion mirrors probeVersion: the first candidate that answers 200 wins.

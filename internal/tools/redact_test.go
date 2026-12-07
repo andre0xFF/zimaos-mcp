@@ -37,6 +37,7 @@ var fixtureAllow = map[string]map[string]bool{
 	"store_app":        storeAppAllow,
 	"store_categories": categoriesAllow,
 	"upgradable":       upgradableAllow,
+	"app_containers":   setOf("State", "Health"),
 }
 
 // storeListKeep caps data.list in the store fixture; the full catalogue (hundreds of

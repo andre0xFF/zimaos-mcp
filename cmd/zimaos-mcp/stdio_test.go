@@ -65,19 +65,20 @@ func (b *buildError) Error() string { return "build: " + b.err.Error() + "\n" + 
 // fakeZima serves live-shaped fixtures. override maps a path to a custom handler.
 func fakeZima(override map[string]http.HandlerFunc) *httptest.Server {
 	fixtures := map[string]string{
-		"/v1/sys/hardware":                      `{"data":{"cpu":{"arch":"amd64"},"drive_model":"QA"}}`,
-		"/v1/sys/utilization":                   `{"data":{"cpu":{"percent":3.5},"mem":{"total":1}}}`,
-		"/v2/local_storage/disk":                `{"data":[{"name":"sda","model":"QA"}]}`,
-		"/v2/local_storage/storage":             `{"data":[{"mount_point":"/DATA"}]}`,
-		"/v2/local_storage/raid":                `{"data":[]}`,
-		"/v2/app_management/web/appgrid":        `{"data":[{"name":"petio","title":"Petio","status":"running","app_type":"v2app","port":"7777","scheme":"http","store_app_id":"petio","icon":"x"}]}`,
-		"/v2/app_management/apps":               storeFixtureLive,
-		"/v2/app_management/apps/petio":         `{"data":{"store_app_id":"petio","title":{"en_US":"Petio"},"main":"petio","apps":{"petio":{"image":"x/petio:1","envs":[{"container":"TZ","description":{"en_US":"Zone"}}]}}}}`,
-		"/v2/app_management/categories":         `{"data":[{"count":1,"description":"Media Apps","font":"x","id":6,"name":"Media"}]}`,
-		"/v2/zimaos/zimaos/version":             `{"data":"1.5.0"}`,
-		"/v2/app_management/compose/petio/logs": `{"data":"started\nlistening\n"}`,
-		"/v2/app_management/apps/upgradable":    `{"data":[{"store_app_id":"petio","title":"Petio","icon":"x","type":"v2app","status":"running","version":"1","current_version":"1","target_version":"2","release_note":"n"}]}`,
-		"/v2/local_storage/mount":               `{"data":[{"id":1,"mount_point":"/DATA","options":"rw"}]}`,
+		"/v1/sys/hardware":                            `{"data":{"cpu":{"arch":"amd64"},"drive_model":"QA"}}`,
+		"/v1/sys/utilization":                         `{"data":{"cpu":{"percent":3.5},"mem":{"total":1}}}`,
+		"/v2/local_storage/disk":                      `{"data":[{"name":"sda","model":"QA"}]}`,
+		"/v2/local_storage/storage":                   `{"data":[{"mount_point":"/DATA"}]}`,
+		"/v2/local_storage/raid":                      `{"data":[]}`,
+		"/v2/app_management/web/appgrid":              `{"data":[{"name":"petio","title":"Petio","status":"running","app_type":"v2app","port":"7777","scheme":"http","store_app_id":"petio","icon":"x"}]}`,
+		"/v2/app_management/apps":                     storeFixtureLive,
+		"/v2/app_management/apps/petio":               `{"data":{"store_app_id":"petio","title":{"en_US":"Petio"},"main":"petio","apps":{"petio":{"image":"x/petio:1","envs":[{"container":"TZ","description":{"en_US":"Zone"}}]}}}}`,
+		"/v2/app_management/categories":               `{"data":[{"count":1,"description":"Media Apps","font":"x","id":6,"name":"Media"}]}`,
+		"/v2/zimaos/zimaos/version":                   `{"data":"1.5.0"}`,
+		"/v2/app_management/compose/petio/logs":       `{"data":"started\nlistening\n"}`,
+		"/v2/app_management/apps/upgradable":          `{"data":[{"store_app_id":"petio","title":"Petio","icon":"x","type":"v2app","status":"running","version":"1","current_version":"1","target_version":"2","release_note":"n"}]}`,
+		"/v2/local_storage/mount":                     `{"data":[{"id":1,"mount_point":"/DATA","options":"rw"}]}`,
+		"/v2/app_management/compose/petio/containers": `{"data":{"containers":{"petio":{"Name":"petio-1","State":"running","Health":"healthy"}}}}`,
 	}
 	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if h, ok := override[r.URL.Path]; ok {
@@ -148,6 +149,10 @@ func callTool(t *testing.T, cs *mcp.ClientSession, name string, args map[string]
 	return sb.String(), res.IsError
 }
 
+// readToolsWithArgs are read tools that need an argument, so the no-argument sweep in
+// TestStdioReadTools skips them; each has its own call below.
+var readToolsWithArgs = []string{"zimaos_app_containers"}
+
 var readTools = []string{"zimaos_disks", "zimaos_raid", "zimaos_storage", "zimaos_store_apps",
 	"zimaos_store_categories", "zimaos_store_app_detail", "zimaos_system_hardware", "zimaos_system_utilization", "zimaos_version", "zimaos_apps", "zimaos_apps_upgradable", "zimaos_mounts"}
 
@@ -160,7 +165,7 @@ func qaContains(l []string, s string) bool {
 func TestStdioToolListDefaultAndFlags(t *testing.T) {
 	srv := fakeZima(nil)
 	defer srv.Close()
-	want := append([]string{}, readTools...)
+	want := append(slices.Clone(readToolsWithArgs), readTools...)
 	sort.Strings(want)
 	if got := qaToolNames(t, qaSession(t, srv.URL)); strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Fatalf("default tools = %v, want %v", got, want)
@@ -202,6 +207,9 @@ func TestStdioReadTools(t *testing.T) {
 		if strings.Contains(out, qaToken) || strings.Contains(out, qaPass) {
 			t.Errorf("%s leaked a secret", n)
 		}
+	}
+	if out, isErr := callTool(t, cs, "zimaos_app_containers", map[string]any{"name": "petio"}); isErr || !strings.Contains(out, `"state":"running"`) {
+		t.Errorf("zimaos_app_containers: isError=%v out=%q", isErr, out)
 	}
 	// apps keeps only the whitelisted fields; store handles live data.list array.
 	if out, _ := callTool(t, cs, "zimaos_apps", nil); strings.Contains(out, "icon") || !strings.Contains(out, `"store_app_id":"petio"`) {

@@ -29,6 +29,9 @@ var versionCandidates = []string{"/v2/zimaos/zimaos/version", "/v1/sys/version",
 func pathStoreCompose(id string) string { return pathStoreApps + "/" + url.PathEscape(id) + "/compose" }
 func pathStoreApp(id string) string     { return pathStoreApps + "/" + url.PathEscape(id) }
 func pathComposeApp(name string) string { return pathCompose + "/" + name }
+func pathComposeContainers(name string) string {
+	return pathComposeApp(name) + "/containers"
+}
 func pathComposeStatus(name string) string {
 	return pathComposeApp(name) + "/status"
 }
@@ -46,11 +49,14 @@ const contractLogsApp = "zimaos-mcp"
 
 // contractRead is one GET covered by the live contract check (make contract).
 // Required lists dotted paths that must resolve in the response ("[]" = every array
-// element), taken from what our parsers read. An empty Path is the version probe.
+// element), taken from what our parsers read. An empty Path with no AppPath is the
+// version probe. AppPath builds the path for one installed app, named by the first
+// appgrid entry, so its read must come after appgrid.
 var upgradableFields = []string{"store_app_id", "title", "status", "type", "current_version", "target_version"}
 
 type contractRead struct {
 	Key, Path, Accept string
+	AppPath           func(app string) string
 	Required          []string
 	// OwnTool marks a path that only a dedicated, argument-validating tool reads, so the
 	// raw-GET path guard does not apply to it.
@@ -65,6 +71,7 @@ var contractReads = []contractRead{
 	{Key: "raid", Path: pathRaid, Required: []string{"data"}},
 	{Key: "mount", Path: pathMount, Required: []string{"data[].mount_point", "data[].fstype"}},
 	{Key: "appgrid", Path: pathAppgrid, Required: []string{"data[].name", "data[].status"}},
+	{Key: "app_containers", AppPath: pathComposeContainers, Required: []string{"data.containers"}},
 	{Key: "upgradable", Path: pathUpgradable, Required: []string{"data[].store_app_id", "data[].target_version"}},
 	{Key: "store_apps", Path: pathStoreApps, Required: []string{"data.list[].store_app_id"}},
 	{Key: "store_categories", Path: pathCategories, Required: []string{"data[].id", "data[].name", "data[].count"}},

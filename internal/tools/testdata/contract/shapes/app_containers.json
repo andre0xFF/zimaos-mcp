@@ -1,0 +1,34 @@
+{
+  "data": {
+    "containers": {
+      "*": {
+        "Command": "string",
+        "Created": "number",
+        "ExitCode": "number",
+        "Health": "string",
+        "ID": "string",
+        "Image": "string",
+        "Labels": {
+          "*": "string"
+        },
+        "LocalVolumes": "number",
+        "Mounts": [
+          "string"
+        ],
+        "Name": "string",
+        "Names": [
+          "string"
+        ],
+        "Networks": [
+          "string"
+        ],
+        "Project": "string",
+        "Publishers": "null",
+        "Service": "string",
+        "State": "string",
+        "Status": "string"
+      }
+    },
+    "main": "string"
+  }
+}
