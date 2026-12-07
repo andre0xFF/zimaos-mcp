@@ -79,8 +79,8 @@
       }
     },
     "architectures": [
-      "s44",
-      "s45"
+      "s3",
+      "s452"
     ],
     "author": "ZimaOS Team",
     "category": "Media",
@@ -88,22 +88,22 @@
       "en_US": "Jellyfin stands out among media server applications for its fully open-source, free, and privacy-focused design. Unlike Emby and Plex, Jellyfin delivers robust media management, real-time transcoding, and granular multi-user permissions without subscription costs, operating independently of cloud services to ensure full user control over data. Its community-driven development and efficient resource usage enable smooth performance on low-end devices, making it the go-to choice for privacy-conscious and budget-savvy users.\n\nPicture your movies, TV shows, and music at your fingertips, accessible on any device. Jellyfin transforms your media collection into a personalized entertainment hub, surpassing traditional photo albums with a seamless browsing and playback experience.\nJellyfin offers high-quality streaming, automatic metadata fetching, and personalized recommendations, all at no cost. It supports multiple users, each with their own media library, catering to the diverse needs of families or teams.\nDeploying Jellyfin on private cloud devices like Zima provides near-unlimited storage, smooth streaming, and secure multi-device access. For NAS enthusiasts or anyone looking to elevate their home media setup, Jellyfin is the perfect solution.\n"
     },
     "developer": "Jellyfin",
-    "icon": "s39",
-    "index": "s58",
+    "icon": "s459",
+    "index": "s22",
     "main": "jellyfin",
     "port_map": "8097",
-    "release_note": "s46",
+    "release_note": "s456",
     "scheme": "http",
     "screenshot_link": [
-      "s52",
-      "s53",
-      "s54"
+      "s460",
+      "s461",
+      "s462"
     ],
     "store_app_id": "jellyfin",
     "tagline": {
       "en_US": "The personal Media System"
     },
-    "thumbnail": "s47",
+    "thumbnail": "s463",
     "tips": {
       "before_install": null
     },

@@ -1,49 +1,60 @@
 {
   "data": {
     "containers": {
-      "app": {
-        "Command": "s18",
+      "playerr": {
+        "Command": "s638",
         "Created": 0,
         "ExitCode": 0,
         "Health": "",
-        "ID": "s7",
-        "Image": "s17",
+        "ID": "s649",
+        "Image": "s280",
         "Labels": {
-          "com.docker.compose.config-hash": "s22",
-          "com.docker.compose.container-number": "s23",
-          "com.docker.compose.depends_on": "s21",
-          "com.docker.compose.image": "s19",
-          "com.docker.compose.oneoff": "s24",
-          "com.docker.compose.project": "s4",
-          "com.docker.compose.project.config_files": "s25",
-          "com.docker.compose.project.working_dir": "s20",
-          "com.docker.compose.service": "s5",
-          "com.docker.compose.version": "s21",
-          "icon": "s26"
+          "com.docker.compose.config-hash": "s646",
+          "com.docker.compose.container-number": "s647",
+          "com.docker.compose.depends_on": "s12",
+          "com.docker.compose.image": "s643",
+          "com.docker.compose.oneoff": "s641",
+          "com.docker.compose.project": "s276",
+          "com.docker.compose.project.config_files": "s644",
+          "com.docker.compose.project.working_dir": "s642",
+          "com.docker.compose.replace": "s645",
+          "com.docker.compose.service": "s276",
+          "com.docker.compose.version": "s12",
+          "icon": "s279"
         },
         "LocalVolumes": 0,
         "Mounts": [
-          "s9",
-          "s10",
-          "s11",
-          "s12",
-          "s13",
-          "s14"
+          "s650",
+          "s651",
+          "s652"
         ],
-        "Name": "s8",
+        "Name": "s276",
         "Names": [
-          "s16"
+          "s653"
         ],
         "Networks": [
-          "s15"
+          "s609"
         ],
-        "Project": "s4",
-        "Publishers": null,
-        "Service": "s5",
-        "State": "exited",
-        "Status": "s6"
+        "Project": "s276",
+        "Publishers": [
+          {
+            "Protocol": "s611",
+            "PublishedPort": 0,
+            "TargetPort": 0,
+            "URL": "s639"
+          },
+          {
+            "Protocol": "s611",
+            "PublishedPort": 0,
+            "TargetPort": 0,
+            "URL": "s640"
+          }
+        ],
+        "Service": "s276",
+        "State": "running",
+        "Status": "s648"
       }
     },
-    "main": "s5"
+    "main": "s276"
   }
 }

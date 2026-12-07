@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"strings"
 	"testing"
@@ -303,6 +304,30 @@ func TestShapeEmptyArrayIsNeverARemoval(t *testing.T) {
 	}
 	if d := diffShape(cur, old); d.Breaking() || len(d.Added) > 0 {
 		t.Errorf("recorded empty array reported as a change: %+v", d)
+	}
+}
+
+func TestShapeNullFieldIsNeverARemoval(t *testing.T) {
+	withItems := shapeOf(decoded(t, []byte(`{"p":[{"port":1}]}`)), shapeOpts{})
+	withNull := shapeOf(decoded(t, []byte(`{"p":null}`)), shapeOpts{})
+	if d := diffShape(withItems, withNull); d.Breaking() || len(d.Added) > 0 {
+		t.Errorf("live null reported as a change: %+v", d)
+	}
+	if d := diffShape(withNull, withItems); d.Breaking() || len(d.Added) > 0 {
+		t.Errorf("recorded null reported as a change: %+v", d)
+	}
+}
+
+func TestShapeMergeKeepsStructureOverNull(t *testing.T) {
+	list := decoded(t, []byte(`[{"port":1}]`))
+	shape := shapeOf(list, shapeOpts{})
+	for _, vague := range []any{"null", shapeUnknown} {
+		if got := mergeShape(vague, shape); !reflect.DeepEqual(got, shape) {
+			t.Errorf("mergeShape(%v, shape) = %v", vague, got)
+		}
+		if got := mergeShape(shape, vague); !reflect.DeepEqual(got, shape) {
+			t.Errorf("mergeShape(shape, %v) = %v", vague, got)
+		}
 	}
 }
 
