@@ -31,8 +31,8 @@ type storeApp struct {
 	Installed  bool   `json:"installed"`
 }
 
-// localized picks en_us from a localised map, else the first value by key
-// order. Plain strings pass through.
+// localized picks en_us (or en_US, as ZimaOS 1.8.0 returns) from a localised
+// map, else the first value by key order. Plain strings pass through.
 func localized(v any) string {
 	switch t := v.(type) {
 	case string:
