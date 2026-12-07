@@ -191,6 +191,9 @@ func TestStdioReadTools(t *testing.T) {
 	if out, _ := callTool(t, cs, "zimaos_apps", nil); strings.Contains(out, "icon") || !strings.Contains(out, `"store_app_id":"petio"`) {
 		t.Errorf("apps = %s", out)
 	}
+	if out, _ := callTool(t, cs, "zimaos_mounts", nil); strings.Contains(out, "options") || !strings.Contains(out, `"mount_point":"/DATA"`) {
+		t.Errorf("mounts = %s", out)
+	}
 	if out, _ := callTool(t, cs, "zimaos_store_apps", map[string]any{"query": "petio"}); !strings.Contains(out, `"installed":true`) {
 		t.Errorf("store = %s", out)
 	}

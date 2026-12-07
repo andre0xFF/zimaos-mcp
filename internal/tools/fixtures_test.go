@@ -87,7 +87,7 @@ func TestFixturePassThroughReads(t *testing.T) {
 			t.Errorf("%s: data() rejected the recorded response: %s", key, resultText(t, r))
 		}
 	}
-	r, _, _ := data(fixture(t, "mount"), keep("id", "source", "mount_point", "fstype"))
+	r, _, _ := data(fixture(t, "mount"), mountsView)
 	if got := resultText(t, r); r.IsError || strings.Contains(got, "options") || !strings.Contains(got, `"mount_point"`) {
 		t.Errorf("mount: %s", got)
 	}
@@ -311,5 +311,27 @@ func TestShapeLocalisedMapAndMergedElements(t *testing.T) {
 	b, _ := json.Marshal(s)
 	if string(b) != `{"l":[{"x":"number","y":"null"}],"t":{"*":"string"}}` {
 		t.Errorf("shape = %s", b)
+	}
+}
+
+func TestMountsViewDropsPseudoAndContainerFilesystems(t *testing.T) {
+	in := []any{
+		map[string]any{"id": 1.0, "fstype": "ext4", "mount_point": "/DATA", "options": "rw"},
+		map[string]any{"id": 2.0, "fstype": "overlay", "mount_point": "/var/lib/docker/overlay2/x"},
+		map[string]any{"id": 3.0, "fstype": "proc", "mount_point": "/proc"},
+		map[string]any{"id": 4.0, "fstype": "cifs", "mount_point": "/mnt/share"},
+		map[string]any{"id": 5.0, "fstype": "fuse.rclone", "mount_point": "/mnt/cloud"},
+	}
+	out, _ := mountsView(in).([]any)
+	var types []string
+	for _, it := range out {
+		m, _ := it.(map[string]any)
+		if _, has := m["options"]; has {
+			t.Errorf("options leaked: %v", m)
+		}
+		types = append(types, m["fstype"].(string))
+	}
+	if got := strings.Join(types, ","); got != "ext4,cifs,fuse.rclone" {
+		t.Errorf("kept fstypes = %s", got)
 	}
 }
