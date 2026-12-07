@@ -42,7 +42,7 @@ func TestAppContainersBadShape(t *testing.T) {
 
 func TestAppContainersFixture(t *testing.T) {
 	r, _, _ := appContainers(fixture(t, "app_containers"))
-	if r.IsError || !strings.Contains(resultText(t, r), `"state":"running"`) {
+	if r.IsError || strings.Contains(resultText(t, r), `"state":""`) || !strings.Contains(resultText(t, r), `"state":"`) {
 		t.Errorf("fixture not parsed: %s", resultText(t, r))
 	}
 }

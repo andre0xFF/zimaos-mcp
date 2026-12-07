@@ -144,6 +144,10 @@ func callTool(t *testing.T, cs *mcp.ClientSession, name string, args map[string]
 	return sb.String(), res.IsError
 }
 
+// readToolsWithArgs are read tools that need an argument, so the no-argument sweep in
+// TestStdioReadTools skips them; each has its own call below.
+var readToolsWithArgs = []string{"zimaos_app_containers"}
+
 var readTools = []string{"zimaos_disks", "zimaos_raid", "zimaos_storage", "zimaos_store_apps",
 	"zimaos_system_hardware", "zimaos_system_utilization", "zimaos_version", "zimaos_apps"}
 
@@ -154,7 +158,7 @@ func qaContains(l []string, s string) bool {
 func TestStdioToolListDefaultAndFlags(t *testing.T) {
 	srv := fakeZima(nil)
 	defer srv.Close()
-	want := append([]string{"zimaos_app_containers"}, readTools...)
+	want := append(slices.Clone(readToolsWithArgs), readTools...)
 	sort.Strings(want)
 	if got := qaToolNames(t, qaSession(t, srv.URL)); strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Fatalf("default tools = %v, want %v", got, want)

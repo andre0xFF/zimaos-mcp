@@ -1,15 +1,49 @@
 {
   "data": {
     "containers": {
-      "s1": {
+      "app": {
+        "Command": "s18",
         "Created": 0,
         "ExitCode": 0,
-        "Health": "healthy",
-        "Image": "s2",
-        "Name": "s3",
-        "State": "running",
-        "Status": "s4"
+        "Health": "",
+        "ID": "s7",
+        "Image": "s17",
+        "Labels": {
+          "com.docker.compose.config-hash": "s22",
+          "com.docker.compose.container-number": "s23",
+          "com.docker.compose.depends_on": "s21",
+          "com.docker.compose.image": "s19",
+          "com.docker.compose.oneoff": "s24",
+          "com.docker.compose.project": "s4",
+          "com.docker.compose.project.config_files": "s25",
+          "com.docker.compose.project.working_dir": "s20",
+          "com.docker.compose.service": "s5",
+          "com.docker.compose.version": "s21",
+          "icon": "s26"
+        },
+        "LocalVolumes": 0,
+        "Mounts": [
+          "s9",
+          "s10",
+          "s11",
+          "s12",
+          "s13",
+          "s14"
+        ],
+        "Name": "s8",
+        "Names": [
+          "s16"
+        ],
+        "Networks": [
+          "s15"
+        ],
+        "Project": "s4",
+        "Publishers": null,
+        "Service": "s5",
+        "State": "exited",
+        "Status": "s6"
       }
-    }
+    },
+    "main": "s5"
   }
 }
