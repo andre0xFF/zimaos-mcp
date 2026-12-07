@@ -38,8 +38,10 @@ func localized(v any) string {
 	case string:
 		return t
 	case map[string]any:
-		if s, ok := t["en_us"].(string); ok {
-			return s
+		for _, k := range []string{"en_us", "en_US"} {
+			if s, ok := t[k].(string); ok {
+				return s
+			}
 		}
 		for _, k := range slices.Sorted(maps.Keys(t)) {
 			if s, ok := t[k].(string); ok {

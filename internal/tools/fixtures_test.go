@@ -309,3 +309,24 @@ func TestShapeLocalisedMapAndMergedElements(t *testing.T) {
 		t.Errorf("shape = %s", b)
 	}
 }
+
+func TestFixtureStoreCategories(t *testing.T) {
+	r, _, _ := storeCategories(fixture(t, "store_categories"))
+	if r.IsError || !strings.Contains(resultText(t, r), `"name":"Media"`) {
+		t.Errorf("categories: %s", resultText(t, r))
+	}
+}
+
+func TestFixtureStoreAppDetail(t *testing.T) {
+	r, _, _ := storeAppDetail(fixture(t, "store_app"))
+	if r.IsError {
+		t.Fatal(resultText(t, r))
+	}
+	var d storeDetail
+	if err := json.Unmarshal([]byte(resultText(t, r)), &d); err != nil {
+		t.Fatal(err)
+	}
+	if d.StoreAppID != contractStoreApp || d.Image == "" || len(d.Ports) == 0 || len(d.Envs) == 0 {
+		t.Errorf("detail: %+v", d)
+	}
+}

@@ -72,6 +72,8 @@ func fakeZima(override map[string]http.HandlerFunc) *httptest.Server {
 		"/v2/local_storage/raid":         `{"data":[]}`,
 		"/v2/app_management/web/appgrid": `{"data":[{"name":"petio","title":"Petio","status":"running","app_type":"v2app","port":"7777","scheme":"http","store_app_id":"petio","icon":"x"}]}`,
 		"/v2/app_management/apps":        storeFixtureLive,
+		"/v2/app_management/apps/petio":  `{"data":{"store_app_id":"petio","title":{"en_US":"Petio"},"main":"petio","apps":{"petio":{"image":"x/petio:1","envs":[{"container":"TZ","description":{"en_US":"Zone"}}]}}}}`,
+		"/v2/app_management/categories":  `{"data":[{"count":1,"description":"Media Apps","font":"x","id":6,"name":"Media"}]}`,
 		"/v2/zimaos/zimaos/version":      `{"data":"1.5.0"}`,
 	}
 	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -144,7 +146,7 @@ func callTool(t *testing.T, cs *mcp.ClientSession, name string, args map[string]
 }
 
 var readTools = []string{"zimaos_disks", "zimaos_raid", "zimaos_storage", "zimaos_store_apps",
-	"zimaos_system_hardware", "zimaos_system_utilization", "zimaos_version", "zimaos_apps"}
+	"zimaos_store_categories", "zimaos_store_app_detail", "zimaos_system_hardware", "zimaos_system_utilization", "zimaos_version", "zimaos_apps"}
 
 func qaContains(l []string, s string) bool {
 	return slices.Contains(l, s)
@@ -178,7 +180,11 @@ func TestStdioReadTools(t *testing.T) {
 	defer srv.Close()
 	cs := qaSession(t, srv.URL)
 	for _, n := range readTools {
-		out, isErr := callTool(t, cs, n, nil)
+		var args map[string]any
+		if n == "zimaos_store_app_detail" {
+			args = map[string]any{"store_app_id": "petio"}
+		}
+		out, isErr := callTool(t, cs, n, args)
 		if isErr || out == "" {
 			t.Errorf("%s: isError=%v out=%q", n, isErr, out)
 		}
