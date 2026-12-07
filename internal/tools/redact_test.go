@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"testing"
 )
 
 var placeholderRE = regexp.MustCompile(`^s\d+$`)
@@ -42,6 +43,10 @@ var fixtureAllow = map[string]map[string]bool{
 
 // storeListKeep caps data.list in the store fixture; the full catalogue (hundreds of
 // apps) adds nothing to the parser tests. The pinned app is always kept.
+// dataKeyedMaps are maps whose keys come from the live box rather than from the API's
+// structure: app_containers keys its containers by the installed app's service name.
+var dataKeyedMaps = setOf("containers")
+
 const storeListKeep = 8
 
 func setOf(ks ...string) map[string]bool {
@@ -79,11 +84,15 @@ func redact(v any, parent string, allow map[string]bool, n *namer) any {
 			return out
 		}
 		for k, c := range t {
+			outKey := k
+			if dataKeyedMaps[parent] {
+				outKey = n.name(k)
+			}
 			if k == "environment" {
-				out[k] = blankEnv(c)
+				out[outKey] = blankEnv(c)
 				continue
 			}
-			out[k] = redact(c, k, allow, n)
+			out[outKey] = redact(c, k, allow, n)
 		}
 		return out
 	case []any:
@@ -129,7 +138,8 @@ func blankEnv(v any) any {
 }
 
 // leakyStrings walks v and returns every string value that is neither a placeholder
-// nor under an allowlisted key. Map keys are structure and are not checked.
+// nor under an allowlisted key. Map keys are structure and are not checked, except the
+// keys of dataKeyedMaps, which must be placeholders.
 func leakyStrings(v any, parent string, allow map[string]bool) []string {
 	var out []string
 	switch t := v.(type) {
@@ -138,6 +148,9 @@ func leakyStrings(v any, parent string, allow map[string]bool) []string {
 			return leakyStrings(t[en], parent, allow)
 		}
 		for k, c := range t {
+			if dataKeyedMaps[parent] && !placeholderRE.MatchString(k) {
+				out = append(out, parent+" (map key)")
+			}
 			if k == "environment" { // blanked by redact: map values empty, list items "NAME="
 				switch e := c.(type) {
 				case map[string]any:
@@ -186,7 +199,11 @@ func allStrings(v any, parent string, allow map[string]bool, pub, priv map[strin
 			return
 		}
 		for k, c := range t {
-			pub[k] = true
+			if dataKeyedMaps[parent] {
+				priv[k] = true
+			} else {
+				pub[k] = true
+			}
 			allStrings(c, k, allow, pub, priv)
 		}
 	case []any:
@@ -199,5 +216,33 @@ func allStrings(v any, parent string, allow map[string]bool, pub, priv map[strin
 		} else {
 			priv[t] = true
 		}
+	}
+}
+
+func TestRedactReplacesDataKeyedMapKeys(t *testing.T) {
+	live := map[string]any{"data": map[string]any{"containers": map[string]any{
+		"liveapp": map[string]any{"State": "running"},
+	}}}
+	red := redact(live, "", fixtureAllow["app_containers"], &namer{})
+	containers := red.(map[string]any)["data"].(map[string]any)["containers"].(map[string]any)
+	for k := range containers {
+		if !placeholderRE.MatchString(k) {
+			t.Errorf("map key %q was not redacted", k)
+		}
+	}
+	if bad := leakyStrings(red, "", fixtureAllow["app_containers"]); len(bad) != 0 {
+		t.Errorf("redacted value flagged: %v", bad)
+	}
+}
+
+func TestSelfCheckFlagsLiveDataKeyedMapKey(t *testing.T) {
+	leaky := map[string]any{"containers": map[string]any{"liveapp": map[string]any{"State": "running"}}}
+	if bad := leakyStrings(leaky, "", fixtureAllow["app_containers"]); len(bad) == 0 {
+		t.Error("self-check did not flag a live key in a data-keyed map")
+	}
+	priv, pub := map[string]bool{}, map[string]bool{}
+	allStrings(leaky, "", fixtureAllow["app_containers"], pub, priv)
+	if !priv["liveapp"] || pub["liveapp"] {
+		t.Error("live map key was not recorded as private")
 	}
 }

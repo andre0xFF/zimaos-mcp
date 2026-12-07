@@ -59,6 +59,9 @@ func mergeShape(a, b any) any {
 	if b == nil {
 		return a
 	}
+	if structured, ok := structuredOverNull(a, b); ok {
+		return structured
+	}
 	am, aok := a.(map[string]any)
 	bm, bok := b.(map[string]any)
 	if aok && bok {
@@ -85,19 +88,47 @@ func mergeShape(a, b any) any {
 		if bs == shapeUnknown {
 			return as
 		}
-		set := map[string]bool{}
-		for _, t := range strings.Split(as+"|"+bs, "|") {
-			set[t] = true
-		}
-		ts := make([]string, 0, len(set))
-		for t := range set {
-			ts = append(ts, t)
-		}
-		sort.Strings(ts)
-		return strings.Join(ts, "|")
+		return typeUnion(as, bs)
 	}
 	// object vs array vs scalar: report the mismatch as a type union
-	return kindOf(a) + "|" + kindOf(b)
+	return typeUnion(kindOf(a), kindOf(b))
+}
+
+// typeUnion joins two "|"-separated type lists into one sorted list without duplicates.
+func typeUnion(a, b string) string {
+	set := map[string]bool{}
+	for _, t := range strings.Split(a+"|"+b, "|") {
+		set[t] = true
+	}
+	ts := make([]string, 0, len(set))
+	for t := range set {
+		ts = append(ts, t)
+	}
+	sort.Strings(ts)
+	return strings.Join(ts, "|")
+}
+
+// structuredOverNull resolves a vague type (null, or the element of an empty array)
+// against an object or array so the merge does not depend on which sibling was visited
+// first: the structure is kept.
+func structuredOverNull(a, b any) (any, bool) {
+	if isVagueShape(a) && isStructure(b) {
+		return b, true
+	}
+	if isVagueShape(b) && isStructure(a) {
+		return a, true
+	}
+	return nil, false
+}
+
+func isVagueShape(s any) bool {
+	t, ok := s.(string)
+	return ok && vague(t)
+}
+
+func isStructure(s any) bool {
+	k := kindOf(s)
+	return k == "object" || k == "array"
 }
 
 func kindOf(s any) string {
@@ -196,10 +227,10 @@ func (d shapeDiff) Breaking() bool { return len(d.Removed)+len(d.Retyped) > 0 }
 // that was only ever null in one recording.
 func vague(t string) bool { return t == shapeUnknown || t == "null" }
 
-// unknownAncestor reports whether any strict ancestor of p is shapeUnknown in m.
-func unknownAncestor(m map[string]string, p string) bool {
+// vagueAncestor reports whether any strict ancestor of p is vague (null or empty array) in m.
+func vagueAncestor(m map[string]string, p string) bool {
 	for q, t := range m {
-		if t == shapeUnknown && strings.HasPrefix(p, q) && len(p) > len(q) {
+		if vague(t) && strings.HasPrefix(p, q) && len(p) > len(q) && (p[len(q)] == '.' || p[len(q)] == '[') {
 			return true
 		}
 	}
@@ -207,7 +238,7 @@ func unknownAncestor(m map[string]string, p string) bool {
 }
 
 // diffShape compares a recorded (old) shape with a live (new) one. A key under an
-// empty array in either side is never reported as removed or added.
+// empty array or null in either side is never reported as removed or added.
 func diffShape(old, cur any) shapeDiff {
 	o, n := flattenShape(old), flattenShape(cur)
 	var d shapeDiff
@@ -215,7 +246,7 @@ func diffShape(old, cur any) shapeDiff {
 		nt, ok := n[p]
 		switch {
 		case !ok:
-			if !unknownAncestor(n, p) {
+			if !vagueAncestor(n, p) {
 				d.Removed = append(d.Removed, p)
 			}
 		case vague(ot) || vague(nt) || ot == nt:
@@ -225,7 +256,7 @@ func diffShape(old, cur any) shapeDiff {
 		}
 	}
 	for p := range n {
-		if _, ok := o[p]; !ok && !unknownAncestor(o, p) {
+		if _, ok := o[p]; !ok && !vagueAncestor(o, p) {
 			d.Added = append(d.Added, p)
 		}
 	}

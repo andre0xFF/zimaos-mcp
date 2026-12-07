@@ -3,7 +3,19 @@
     {
       "avail": "string",
       "children": [
-        "object|unknown"
+        {
+          "avail": "number",
+          "file_system": "string",
+          "mount_point": "string",
+          "name": "string",
+          "path": "string",
+          "raid": "bool",
+          "raid_level": "number",
+          "size": "number",
+          "storage_name": "string",
+          "supported": "bool",
+          "used": "number"
+        }
       ],
       "children_number": "number",
       "disk_interface": "string",

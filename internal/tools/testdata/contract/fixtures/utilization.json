@@ -1,12 +1,12 @@
 {
   "data": {
     "cpu": {
-      "model": "s342",
+      "model": "s6",
       "num": 0,
       "percent": 0,
       "power": {
-        "timestamp": "s343",
-        "value": "s344"
+        "timestamp": "s4",
+        "value": "s5"
       },
       "temperature": 0
     },
@@ -28,10 +28,10 @@
         "errout": 0,
         "fifoin": 0,
         "fifoout": 0,
-        "name": "s339",
+        "name": "s7",
         "packetsRecv": 0,
         "packetsSent": 0,
-        "state": "s338",
+        "state": "s8",
         "time": 0
       },
       {
@@ -43,10 +43,10 @@
         "errout": 0,
         "fifoin": 0,
         "fifoout": 0,
-        "name": "s341",
+        "name": "s10",
         "packetsRecv": 0,
         "packetsSent": 0,
-        "state": "s340",
+        "state": "s9",
         "time": 0
       }
     ],
@@ -58,6 +58,6 @@
     },
     "sys_usb": {}
   },
-  "message": "s336",
+  "message": "s1",
   "success": 0
 }

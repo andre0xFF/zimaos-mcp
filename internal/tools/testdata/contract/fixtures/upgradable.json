@@ -1,92 +1,92 @@
 {
   "data": [
     {
-      "current_version": "s217",
-      "icon": "s74",
-      "release_note": "s215",
+      "current_version": "s663",
+      "icon": "s355",
+      "release_note": "s662",
       "status": "idle",
-      "store_app_id": "s71",
-      "target_version": "s216",
-      "title": "s73",
+      "store_app_id": "s353",
+      "target_version": "s661",
+      "title": "s354",
       "type": "app",
-      "version": "s216"
+      "version": "s661"
     },
     {
-      "current_version": "s220",
-      "icon": "s101",
-      "release_note": "s218",
+      "current_version": "s665",
+      "icon": "s333",
+      "release_note": "s666",
       "status": "idle",
-      "store_app_id": "s100",
-      "target_version": "s219",
-      "title": "s102",
+      "store_app_id": "s330",
+      "target_version": "s664",
+      "title": "s331",
       "type": "app",
-      "version": "s219"
+      "version": "s664"
     },
     {
-      "current_version": "s217",
-      "icon": "s75",
-      "release_note": "s222",
+      "current_version": "s663",
+      "icon": "s286",
+      "release_note": "s668",
       "status": "idle",
-      "store_app_id": "s78",
-      "target_version": "s221",
-      "title": "s79",
+      "store_app_id": "s288",
+      "target_version": "s667",
+      "title": "s290",
       "type": "app",
-      "version": "s221"
+      "version": "s667"
     },
     {
-      "current_version": "s217",
-      "icon": "s180",
-      "release_note": "s224",
+      "current_version": "s663",
+      "icon": "s342",
+      "release_note": "s670",
       "status": "idle",
-      "store_app_id": "s177",
-      "target_version": "s223",
-      "title": "s179",
+      "store_app_id": "s343",
+      "target_version": "s669",
+      "title": "s341",
       "type": "app",
-      "version": "s223"
+      "version": "s669"
     },
     {
-      "current_version": "s217",
-      "icon": "s80",
-      "release_note": "s226",
+      "current_version": "s663",
+      "icon": "s277",
+      "release_note": "s671",
       "status": "idle",
-      "store_app_id": "s82",
-      "target_version": "s225",
-      "title": "s84",
+      "store_app_id": "s275",
+      "target_version": "s672",
+      "title": "s279",
       "type": "app",
-      "version": "s225"
+      "version": "s672"
     },
     {
-      "current_version": "s229",
-      "icon": "s105",
-      "release_note": "s227",
+      "current_version": "s673",
+      "icon": "s236",
+      "release_note": "s675",
       "status": "idle",
-      "store_app_id": "s104",
-      "target_version": "s228",
-      "title": "s107",
+      "store_app_id": "s237",
+      "target_version": "s674",
+      "title": "s239",
       "type": "app",
-      "version": "s228"
+      "version": "s674"
     },
     {
-      "current_version": "s217",
-      "icon": "s93",
-      "release_note": "s231",
+      "current_version": "s663",
+      "icon": "s219",
+      "release_note": "s676",
       "status": "idle",
-      "store_app_id": "s89",
-      "target_version": "s230",
-      "title": "s91",
+      "store_app_id": "s218",
+      "target_version": "s677",
+      "title": "s221",
       "type": "app",
-      "version": "s230"
+      "version": "s677"
     },
     {
-      "current_version": "s217",
-      "icon": "s147",
-      "release_note": "s232",
+      "current_version": "s663",
+      "icon": "s335",
+      "release_note": "s679",
       "status": "idle",
-      "store_app_id": "s148",
-      "target_version": "s233",
-      "title": "s146",
+      "store_app_id": "s337",
+      "target_version": "s678",
+      "title": "s334",
       "type": "app",
-      "version": "s233"
+      "version": "s678"
     }
   ]
 }

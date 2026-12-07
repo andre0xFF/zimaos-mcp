@@ -23,7 +23,14 @@
           "string"
         ],
         "Project": "string",
-        "Publishers": "null",
+        "Publishers": [
+          {
+            "Protocol": "string",
+            "PublishedPort": "number",
+            "TargetPort": "number",
+            "URL": "string"
+          }
+        ],
         "Service": "string",
         "State": "string",
         "Status": "string"
