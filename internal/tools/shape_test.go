@@ -88,19 +88,24 @@ func mergeShape(a, b any) any {
 		if bs == shapeUnknown {
 			return as
 		}
-		set := map[string]bool{}
-		for _, t := range strings.Split(as+"|"+bs, "|") {
-			set[t] = true
-		}
-		ts := make([]string, 0, len(set))
-		for t := range set {
-			ts = append(ts, t)
-		}
-		sort.Strings(ts)
-		return strings.Join(ts, "|")
+		return typeUnion(as, bs)
 	}
 	// object vs array vs scalar: report the mismatch as a type union
-	return kindOf(a) + "|" + kindOf(b)
+	return typeUnion(kindOf(a), kindOf(b))
+}
+
+// typeUnion joins two "|"-separated type lists into one sorted list without duplicates.
+func typeUnion(a, b string) string {
+	set := map[string]bool{}
+	for _, t := range strings.Split(a+"|"+b, "|") {
+		set[t] = true
+	}
+	ts := make([]string, 0, len(set))
+	for t := range set {
+		ts = append(ts, t)
+	}
+	sort.Strings(ts)
+	return strings.Join(ts, "|")
 }
 
 // structuredOverNull resolves a vague type (null, or the element of an empty array)
@@ -225,7 +230,7 @@ func vague(t string) bool { return t == shapeUnknown || t == "null" }
 // vagueAncestor reports whether any strict ancestor of p is vague (null or empty array) in m.
 func vagueAncestor(m map[string]string, p string) bool {
 	for q, t := range m {
-		if vague(t) && strings.HasPrefix(p, q) && len(p) > len(q) {
+		if vague(t) && strings.HasPrefix(p, q) && len(p) > len(q) && (p[len(q)] == '.' || p[len(q)] == '[') {
 			return true
 		}
 	}

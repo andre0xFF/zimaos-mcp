@@ -1,7 +1,7 @@
-name: s348
+name: s305
 services:
     zimaos-mcp:
-        container_name: s348
+        container_name: s305
         environment:
             ZIMAOS_ALLOW_RAW_GET: ""
             ZIMAOS_ALLOW_WRITE: ""
@@ -9,26 +9,26 @@ services:
             ZIMAOS_PASSWORD: ""
             ZIMAOS_URL: ""
             ZIMAOS_USERNAME: ""
-        image: s350
+        image: s308
         labels:
-            io.zimaos.app.id: s608
-        network_mode: s609
+            io.zimaos.app.id: s686
+        network_mode: s542
         ports:
-            - mode: s610
-              protocol: s611
-              published: s349
+            - mode: s684
+              protocol: s545
+              published: s310
               target: 0
-        pull_policy: s606
-        restart: s607
+        pull_policy: s685
+        restart: s543
 x-casaos:
-    hostname: s12
-    icon: s352
-    id: s613
-    index: s353
-    main: s348
-    port_map: s349
-    repo_id: s614
-    scheme: s615
+    hostname: s223
+    icon: s307
+    id: s681
+    index: s309
+    main: s305
+    port_map: s310
+    repo_id: s682
+    scheme: s683
     title:
-        en_US: s351
-    version: s612
+        en_US: s306
+    version: s680

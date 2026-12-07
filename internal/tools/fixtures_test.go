@@ -319,15 +319,36 @@ func TestShapeNullFieldIsNeverARemoval(t *testing.T) {
 }
 
 func TestShapeMergeKeepsStructureOverNull(t *testing.T) {
-	list := decoded(t, []byte(`[{"port":1}]`))
-	shape := shapeOf(list, shapeOpts{})
-	for _, vague := range []any{"null", shapeUnknown} {
-		if got := mergeShape(vague, shape); !reflect.DeepEqual(got, shape) {
-			t.Errorf("mergeShape(%v, shape) = %v", vague, got)
+	for name, body := range map[string]string{"array": `[{"port":1}]`, "object": `{"a":"x"}`} {
+		shape := shapeOf(decoded(t, []byte(body)), shapeOpts{})
+		for _, vague := range []any{"null", shapeUnknown} {
+			if got := mergeShape(vague, shape); !reflect.DeepEqual(got, shape) {
+				t.Errorf("%s: mergeShape(%v, shape) = %v", name, vague, got)
+			}
+			if got := mergeShape(shape, vague); !reflect.DeepEqual(got, shape) {
+				t.Errorf("%s: mergeShape(shape, %v) = %v", name, vague, got)
+			}
 		}
-		if got := mergeShape(shape, vague); !reflect.DeepEqual(got, shape) {
-			t.Errorf("mergeShape(shape, %v) = %v", vague, got)
-		}
+	}
+}
+
+func TestShapeMergeScalarAndStructureUnionIsStable(t *testing.T) {
+	obj := shapeOf(decoded(t, []byte(`{"a":"x"}`)), shapeOpts{})
+	got := mergeShape(mergeShape("string", obj), obj)
+	if got != "object|string" {
+		t.Errorf("merge = %v, want object|string", got)
+	}
+	if rev := mergeShape(obj, mergeShape(obj, "string")); rev != got {
+		t.Errorf("merge depends on order: %v vs %v", rev, got)
+	}
+}
+
+func TestShapeVagueFieldDoesNotHideSiblingWithSamePrefix(t *testing.T) {
+	old := shapeOf(decoded(t, []byte(`{"tip":null,"tips":{"before":"x"}}`)), shapeOpts{})
+	cur := shapeOf(decoded(t, []byte(`{"tip":null,"tips":{}}`)), shapeOpts{})
+	d := diffShape(old, cur)
+	if !reflect.DeepEqual(d.Removed, []string{"tips.before"}) {
+		t.Errorf("Removed = %v, want [tips.before]", d.Removed)
 	}
 }
 

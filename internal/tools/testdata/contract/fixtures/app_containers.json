@@ -1,60 +1,75 @@
 {
   "data": {
     "containers": {
-      "playerr": {
-        "Command": "s638",
+      "s218": {
+        "Command": "s635",
         "Created": 0,
         "ExitCode": 0,
         "Health": "",
-        "ID": "s649",
-        "Image": "s280",
+        "ID": "s656",
+        "Image": "s220",
         "Labels": {
-          "com.docker.compose.config-hash": "s646",
-          "com.docker.compose.container-number": "s647",
-          "com.docker.compose.depends_on": "s12",
-          "com.docker.compose.image": "s643",
-          "com.docker.compose.oneoff": "s641",
-          "com.docker.compose.project": "s276",
-          "com.docker.compose.project.config_files": "s644",
-          "com.docker.compose.project.working_dir": "s642",
-          "com.docker.compose.replace": "s645",
-          "com.docker.compose.service": "s276",
-          "com.docker.compose.version": "s12",
-          "icon": "s279"
+          "build_version": "s646",
+          "com.docker.compose.config-hash": "s640",
+          "com.docker.compose.container-number": "s641",
+          "com.docker.compose.depends_on": "s223",
+          "com.docker.compose.image": "s647",
+          "com.docker.compose.oneoff": "s642",
+          "com.docker.compose.project": "s218",
+          "com.docker.compose.project.config_files": "s648",
+          "com.docker.compose.project.working_dir": "s649",
+          "com.docker.compose.replace": "s650",
+          "com.docker.compose.service": "s218",
+          "com.docker.compose.version": "s223",
+          "icon": "s219",
+          "io.zimaos.app.id": "s652",
+          "maintainer": "s636",
+          "org.opencontainers.image.authors": "s651",
+          "org.opencontainers.image.created": "s653",
+          "org.opencontainers.image.description": "s643",
+          "org.opencontainers.image.documentation": "s644",
+          "org.opencontainers.image.licenses": "s654",
+          "org.opencontainers.image.ref.name": "s645",
+          "org.opencontainers.image.revision": "s645",
+          "org.opencontainers.image.source": "s637",
+          "org.opencontainers.image.title": "s221",
+          "org.opencontainers.image.url": "s638",
+          "org.opencontainers.image.vendor": "s651",
+          "org.opencontainers.image.version": "s639"
         },
         "LocalVolumes": 0,
         "Mounts": [
-          "s650",
-          "s651",
-          "s652"
+          "s657",
+          "s658",
+          "s659"
         ],
-        "Name": "s276",
+        "Name": "s218",
         "Names": [
-          "s653"
+          "s660"
         ],
         "Networks": [
-          "s609"
+          "s542"
         ],
-        "Project": "s276",
+        "Project": "s218",
         "Publishers": [
           {
-            "Protocol": "s611",
+            "Protocol": "s545",
             "PublishedPort": 0,
             "TargetPort": 0,
-            "URL": "s639"
+            "URL": "s633"
           },
           {
-            "Protocol": "s611",
+            "Protocol": "s545",
             "PublishedPort": 0,
             "TargetPort": 0,
-            "URL": "s640"
+            "URL": "s634"
           }
         ],
-        "Service": "s276",
+        "Service": "s218",
         "State": "running",
-        "Status": "s648"
+        "Status": "s655"
       }
     },
-    "main": "s276"
+    "main": "s218"
   }
 }

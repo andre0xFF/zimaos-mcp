@@ -1,119 +1,119 @@
-name: s483
+name: s404
 networks:
     default:
-        name: s629
+        name: s558
 services:
     jellyfin:
-        container_name: s483
+        container_name: s404
         deploy:
             resources:
                 reservations:
-                    memory: s622
+                    memory: s551
         devices:
-            - s623
-            - s624
-            - s625
-            - s626
-            - s627
-            - s628
+            - s552
+            - s553
+            - s554
+            - s555
+            - s556
+            - s557
         environment:
             PGID: ""
             PUID: ""
             TZ: ""
-        image: s468
+        image: s406
         labels:
-            icon: s459
-        network_mode: s609
+            icon: s427
+        network_mode: s542
         ports:
-            - protocol: s611
-              published: s619
+            - protocol: s545
+              published: s544
               target: 0
-            - protocol: s611
-              published: s620
+            - protocol: s545
+              published: s546
               target: 0
-            - protocol: s611
-              published: s473
+            - protocol: s545
+              published: s411
               target: 0
-            - protocol: s611
-              published: s621
+            - protocol: s545
+              published: s547
               target: 0
-        restart: s607
+        restart: s543
         volumes:
-            - source: s617
-              target: s450
-              type: s616
-            - source: s618
-              target: s478
-              type: s616
-            - source: s480
-              target: s480
-              type: s616
+            - source: s548
+              target: s398
+              type: s549
+            - source: s550
+              target: s416
+              type: s549
+            - source: s418
+              target: s418
+              type: s549
         x-casaos:
             envs:
-                - container: s444
+                - container: s392
                   description:
-                    en_US: s445
-                - container: s446
+                    en_US: s393
+                - container: s394
                   description:
-                    en_US: s464
-                - container: s448
+                    en_US: s420
+                - container: s396
                   description:
-                    en_US: s465
-                - container: s466
+                    en_US: s421
+                - container: s422
                   description:
-                    en_US: s467
+                    en_US: s423
             ports:
-                - container: s469
+                - container: s407
                   description:
-                    en_US: s470
-                - container: s471
+                    en_US: s408
+                - container: s409
                   description:
-                    en_US: s472
-                - container: s473
+                    en_US: s410
+                - container: s411
                   description:
-                    en_US: s474
-                - container: s475
+                    en_US: s412
+                - container: s413
                   description:
-                    en_US: s476
+                    en_US: s414
             volumes:
-                - container: s450
+                - container: s398
                   description:
-                    en_US: s477
-                - container: s478
+                    en_US: s415
+                - container: s416
                   description:
-                    en_US: s479
-                - container: s480
+                    en_US: s417
+                - container: s418
                   description:
-                    en_US: s481
+                    en_US: s419
 x-casaos:
     architectures:
-        - s3
-        - s452
-    author: s455
-    category: s630
+        - s2
+        - s385
+    author: s400
+    category: s566
     description:
-        en_US: s458
-    developer: s482
-    docs: s633
-    icon: s459
-    id: s634
-    index: s22
-    main: s483
-    port_map: s619
+        en_US: s424
+    developer: s426
+    docs: s563
+    icon: s427
+    id: s562
+    index: s25
+    main: s404
+    port_map: s544
     release_notes:
-        en_US: s456
-    repo: s631
+        en_US: s425
+    repo: s559
     screenshot_link:
-        - s460
-        - s461
-        - s462
-    support: s635
+        - s401
+        - s402
+        - s403
+    support: s560
     tagline:
-        en_US: s636
-    thumbnail: s463
+        en_US: s564
+    thumbnail: s405
     tips: {}
     title:
-        en_US: s482
-    update_at: s632
-    version: s457
-    website: s637
+        en_US: s426
+    update_at: s565
+    version: s428
+    website: s561

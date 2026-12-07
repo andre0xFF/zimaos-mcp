@@ -3,77 +3,77 @@
     {
       "count": 0,
       "description": "All apps",
-      "font": "s596",
+      "font": "s12",
       "id": 0,
       "name": "All"
     },
     {
       "count": 0,
       "description": "AI Apps",
-      "font": "s597",
+      "font": "s13",
       "id": 1,
       "name": "AI"
     },
     {
       "count": 0,
       "description": "",
-      "font": "s598",
+      "font": "s14",
       "id": 2,
       "name": "BigBearCasaOS"
     },
     {
       "count": 0,
       "description": "Developer Apps",
-      "font": "s599",
+      "font": "s15",
       "id": 3,
       "name": "Developer"
     },
     {
       "count": 0,
       "description": "Finance Apps",
-      "font": "s600",
+      "font": "s16",
       "id": 4,
       "name": "Finance"
     },
     {
       "count": 0,
       "description": "Home Apps",
-      "font": "s601",
+      "font": "s17",
       "id": 5,
       "name": "Home"
     },
     {
       "count": 0,
       "description": "Media Apps",
-      "font": "s602",
+      "font": "s18",
       "id": 6,
       "name": "Media"
     },
     {
       "count": 0,
       "description": "Networking Apps",
-      "font": "s603",
+      "font": "s19",
       "id": 7,
       "name": "Networking"
     },
     {
       "count": 0,
       "description": "Other Apps",
-      "font": "s596",
+      "font": "s12",
       "id": 8,
       "name": "Others"
     },
     {
       "count": 0,
       "description": "Productivity Apps",
-      "font": "s604",
+      "font": "s20",
       "id": 9,
       "name": "Productivity"
     },
     {
       "count": 0,
       "description": "Social Apps",
-      "font": "s605",
+      "font": "s21",
       "id": 10,
       "name": "Social"
     }
