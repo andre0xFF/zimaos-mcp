@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"unicode/utf8"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -36,6 +37,9 @@ func appLogs(raw []byte) (*mcp.CallToolResult, any, error) {
 	out := *env.Data
 	if len(out) > maxLogBytes {
 		cut := len(out) - maxLogBytes
+		for cut < len(out) && !utf8.RuneStart(out[cut]) {
+			cut++
+		}
 		out = fmt.Sprintf("[truncated %d bytes]\n", cut) + out[cut:]
 	}
 	return text(out), nil, nil

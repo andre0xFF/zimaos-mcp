@@ -156,10 +156,16 @@ func qaContains(l []string, s string) bool {
 func TestStdioToolListDefaultAndFlags(t *testing.T) {
 	srv := fakeZima(nil)
 	defer srv.Close()
-	want := append([]string{logsTool}, readTools...)
+	want := append([]string{}, readTools...)
 	sort.Strings(want)
 	if got := qaToolNames(t, qaSession(t, srv.URL)); strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Fatalf("default tools = %v, want %v", got, want)
+	}
+	if qaContains(qaToolNames(t, qaSession(t, srv.URL)), logsTool) {
+		t.Error("logs tool registered without ZIMAOS_ALLOW_LOGS=1")
+	}
+	if got := qaToolNames(t, qaSession(t, srv.URL, "ZIMAOS_ALLOW_LOGS=1")); !qaContains(got, logsTool) || qaContains(got, "zimaos_api_get") {
+		t.Errorf("logs flag only: %v", got)
 	}
 	got := qaToolNames(t, qaSession(t, srv.URL, "ZIMAOS_ALLOW_RAW_GET=1"))
 	if !qaContains(got, "zimaos_api_get") || qaContains(got, "zimaos_app_remove") {
@@ -196,6 +202,7 @@ func TestStdioReadTools(t *testing.T) {
 	if out, _ := callTool(t, cs, "zimaos_store_apps", map[string]any{"query": "petio"}); !strings.Contains(out, `"installed":true`) {
 		t.Errorf("store = %s", out)
 	}
+	cs = qaSession(t, srv.URL, "ZIMAOS_ALLOW_LOGS=1")
 	if out, isErr := callTool(t, cs, logsTool, map[string]any{"name": "petio", "lines": 2}); isErr || out != "started\nlistening\n" {
 		t.Errorf("logs = %q (isError=%v)", out, isErr)
 	}

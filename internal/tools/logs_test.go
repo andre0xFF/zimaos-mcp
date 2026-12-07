@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -68,6 +69,18 @@ func TestAppLogsTruncatesToTail(t *testing.T) {
 	r, _, _ := appLogs([]byte(body))
 	got := resultText(t, r)
 	if !strings.HasPrefix(got, "[truncated 4 bytes]\n") || !strings.HasSuffix(got, "TAIL") {
+		t.Errorf("got prefix %q", got[:30])
+	}
+}
+
+func TestAppLogsTruncationKeepsRuneBoundary(t *testing.T) {
+	body := `{"data":"é` + strings.Repeat("a", maxLogBytes-1) + `"}`
+	r, _, _ := appLogs([]byte(body))
+	got := resultText(t, r)
+	if !utf8.ValidString(got) || strings.ContainsRune(got, utf8.RuneError) {
+		t.Errorf("truncation split a rune: %q", got[:30])
+	}
+	if !strings.HasSuffix(got, "a") || !strings.HasPrefix(got, "[truncated 2 bytes]\n") {
 		t.Errorf("got prefix %q", got[:30])
 	}
 }
