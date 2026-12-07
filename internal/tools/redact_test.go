@@ -21,8 +21,9 @@ var appgridAllow = setOf("status", "app_type", "scheme")
 // fixtureAllow maps a contract key to its allowlist. Keys not listed are fully
 // placeholdered (local_storage/*, sys/*, version, store compose).
 var fixtureAllow = map[string]map[string]bool{
-	"appgrid":    appgridAllow,
-	"store_apps": storeAllow,
+	"app_containers": setOf("State", "Health"),
+	"appgrid":        appgridAllow,
+	"store_apps":     storeAllow,
 }
 
 // storeListKeep caps data.list in the store fixture; the full catalogue (hundreds of

@@ -1,0 +1,15 @@
+{
+  "data": {
+    "containers": {
+      "s1": {
+        "Created": 0,
+        "ExitCode": 0,
+        "Health": "healthy",
+        "Image": "s2",
+        "Name": "s3",
+        "State": "running",
+        "Status": "s4"
+      }
+    }
+  }
+}

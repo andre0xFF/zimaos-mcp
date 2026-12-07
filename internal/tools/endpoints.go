@@ -24,6 +24,9 @@ var versionCandidates = []string{"/v2/zimaos/zimaos/version", "/v1/sys/version",
 
 func pathStoreCompose(id string) string { return pathStoreApps + "/" + url.PathEscape(id) + "/compose" }
 func pathComposeApp(name string) string { return pathCompose + "/" + name }
+func pathComposeContainers(name string) string {
+	return pathComposeApp(name) + "/containers"
+}
 func pathComposeStatus(name string) string {
 	return pathComposeApp(name) + "/status"
 }
