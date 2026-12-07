@@ -16,6 +16,7 @@ const (
 	pathDisk        = "/v2/local_storage/disk"
 	pathStorage     = "/v2/local_storage/storage"
 	pathRaid        = "/v2/local_storage/raid"
+	pathMount       = "/v2/local_storage/mount"
 	pathAppgrid     = "/v2/app_management/web/appgrid"
 	pathStoreApps   = "/v2/app_management/apps"
 	pathUpgradable  = "/v2/app_management/apps/upgradable"
@@ -62,6 +63,7 @@ var contractReads = []contractRead{
 	{Key: "disk", Path: pathDisk, Required: []string{"data"}},
 	{Key: "storage", Path: pathStorage, Required: []string{"data"}},
 	{Key: "raid", Path: pathRaid, Required: []string{"data"}},
+	{Key: "mount", Path: pathMount, Required: []string{"data[].mount_point", "data[].fstype"}},
 	{Key: "appgrid", Path: pathAppgrid, Required: []string{"data[].name", "data[].status"}},
 	{Key: "upgradable", Path: pathUpgradable, Required: []string{"data[].store_app_id", "data[].target_version"}},
 	{Key: "store_apps", Path: pathStoreApps, Required: []string{"data.list[].store_app_id"}},

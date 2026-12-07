@@ -1,0 +1,11 @@
+{
+  "data": [
+    {
+      "fstype": "string",
+      "id": "number",
+      "mount_point": "string",
+      "options": "string",
+      "source": "string"
+    }
+  ]
+}
