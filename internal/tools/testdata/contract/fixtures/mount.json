@@ -1,0 +1,12 @@
+{
+  "data": [
+    {
+      "fstype": "s1",
+      "id": 1,
+      "mount_point": "s2",
+      "options": "s3",
+      "source": "s4"
+    }
+  ],
+  "message": "s5"
+}

@@ -30,6 +30,7 @@ in a row, or is listed and then disappears from appgrid; other statuses keep wai
 | `zimaos_disks` | `GET /v2/local_storage/disk` |
 | `zimaos_storage` | `GET /v2/local_storage/storage` |
 | `zimaos_raid` | `GET /v2/local_storage/raid` |
+| `zimaos_mounts` | `GET /v2/local_storage/mount` |
 | `zimaos_apps` | `GET /v2/app_management/web/appgrid` (trimmed) |
 | `zimaos_version` | probes `/v2/zimaos/zimaos/version`, `/v1/sys/version`, `/v1/sys/version/current`, `/v2/zimaos/info`. Uses the first that answers 200 |
 | `zimaos_store_apps(query, category)` | `GET /v2/app_management/apps` (optional `?category=`). Filters by `query`. Returns at most 100 apps with `store_app_id`, title, category, tagline, port and `installed`. Use the `store_app_id` with `zimaos_app_install_store` |

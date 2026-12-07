@@ -107,6 +107,8 @@ func NewServer(c *zimaos.Client, opts Options) *mcp.Server {
 	addGet(s, c, "zimaos_disks", "Physical disks with model, size, health, temperature, partitions.", pathDisk, nil)
 	addGet(s, c, "zimaos_storage", "Storage volumes: mount point, filesystem, size/used/avail, health.", pathStorage, nil)
 	addGet(s, c, "zimaos_raid", "RAID arrays configured on the host.", pathRaid, nil)
+	addGet(s, c, "zimaos_mounts", "Mounted filesystems: id, source, mount point and filesystem type (mount options are omitted).", pathMount,
+		keep("id", "source", "mount_point", "fstype"))
 	addGet(s, c, "zimaos_apps", "Installed apps with name, title, status, port and store id.", pathAppgrid,
 		keep("name", "title", "status", "app_type", "port", "scheme", "store_app_id"))
 

@@ -70,6 +70,7 @@ func fakeZima(override map[string]http.HandlerFunc) *httptest.Server {
 		"/v2/local_storage/disk":         `{"data":[{"name":"sda","model":"QA"}]}`,
 		"/v2/local_storage/storage":      `{"data":[{"mount_point":"/DATA"}]}`,
 		"/v2/local_storage/raid":         `{"data":[]}`,
+		"/v2/local_storage/mount":        `{"data":[{"id":1,"mount_point":"/DATA","options":"rw"}]}`,
 		"/v2/app_management/web/appgrid": `{"data":[{"name":"petio","title":"Petio","status":"running","app_type":"v2app","port":"7777","scheme":"http","store_app_id":"petio","icon":"x"}]}`,
 		"/v2/app_management/apps":        storeFixtureLive,
 		"/v2/zimaos/zimaos/version":      `{"data":"1.5.0"}`,
@@ -144,7 +145,7 @@ func callTool(t *testing.T, cs *mcp.ClientSession, name string, args map[string]
 }
 
 var readTools = []string{"zimaos_disks", "zimaos_raid", "zimaos_storage", "zimaos_store_apps",
-	"zimaos_system_hardware", "zimaos_system_utilization", "zimaos_version", "zimaos_apps"}
+	"zimaos_system_hardware", "zimaos_system_utilization", "zimaos_version", "zimaos_apps", "zimaos_mounts"}
 
 func qaContains(l []string, s string) bool {
 	return slices.Contains(l, s)

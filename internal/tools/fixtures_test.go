@@ -87,7 +87,11 @@ func TestFixturePassThroughReads(t *testing.T) {
 			t.Errorf("%s: data() rejected the recorded response: %s", key, resultText(t, r))
 		}
 	}
-	r, _, _ := data(fixture(t, "appgrid"), keep("name", "title", "status", "app_type", "port", "scheme", "store_app_id"))
+	r, _, _ := data(fixture(t, "mount"), keep("id", "source", "mount_point", "fstype"))
+	if got := resultText(t, r); r.IsError || strings.Contains(got, "options") || !strings.Contains(got, `"mount_point"`) {
+		t.Errorf("mount: %s", got)
+	}
+	r, _, _ = data(fixture(t, "appgrid"), keep("name", "title", "status", "app_type", "port", "scheme", "store_app_id"))
 	if r.IsError || !strings.Contains(resultText(t, r), `"status"`) {
 		t.Errorf("appgrid: %s", resultText(t, r))
 	}
