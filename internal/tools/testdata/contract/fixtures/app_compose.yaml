@@ -1,0 +1,34 @@
+name: s116
+services:
+    zimaos-mcp:
+        container_name: s116
+        environment:
+            ZIMAOS_ALLOW_RAW_GET: ""
+            ZIMAOS_ALLOW_WRITE: ""
+            ZIMAOS_MCP_TOKEN: ""
+            ZIMAOS_PASSWORD: ""
+            ZIMAOS_URL: ""
+            ZIMAOS_USERNAME: ""
+        image: s120
+        labels:
+            io.zimaos.app.id: s200
+        network_mode: s201
+        ports:
+            - mode: s202
+              protocol: s171
+              published: s117
+              target: 0
+        pull_policy: s203
+        restart: s199
+x-casaos:
+    hostname: s8
+    icon: s119
+    id: s205
+    index: s115
+    main: s116
+    port_map: s117
+    repo_id: s204
+    scheme: s206
+    title:
+        en_US: s118
+    version: s207
