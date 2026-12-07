@@ -87,6 +87,15 @@ func TestFixturePassThroughReads(t *testing.T) {
 			t.Errorf("%s: data() rejected the recorded response: %s", key, resultText(t, r))
 		}
 	}
+	up, _, _ := data(fixture(t, "upgradable"), keep(upgradableFields...))
+	if up.IsError {
+		t.Errorf("upgradable: %s", resultText(t, up))
+	}
+	for _, dropped := range []string{"icon", "release_note", `"version"`} {
+		if strings.Contains(resultText(t, up), dropped) {
+			t.Errorf("upgradable output still contains %s: %s", dropped, resultText(t, up))
+		}
+	}
 	r, _, _ := data(fixture(t, "appgrid"), keep("name", "title", "status", "app_type", "port", "scheme", "store_app_id"))
 	if r.IsError || !strings.Contains(resultText(t, r), `"status"`) {
 		t.Errorf("appgrid: %s", resultText(t, r))

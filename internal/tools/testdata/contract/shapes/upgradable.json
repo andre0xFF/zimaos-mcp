@@ -1,0 +1,15 @@
+{
+  "data": [
+    {
+      "current_version": "string",
+      "icon": "string",
+      "release_note": "string",
+      "status": "string",
+      "store_app_id": "string",
+      "target_version": "string",
+      "title": "string",
+      "type": "string",
+      "version": "string"
+    }
+  ]
+}

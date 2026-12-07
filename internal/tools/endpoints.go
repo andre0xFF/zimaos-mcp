@@ -18,6 +18,7 @@ const (
 	pathRaid        = "/v2/local_storage/raid"
 	pathAppgrid     = "/v2/app_management/web/appgrid"
 	pathStoreApps   = "/v2/app_management/apps"
+	pathUpgradable  = "/v2/app_management/apps/upgradable"
 	pathCompose     = "/v2/app_management/compose"
 	pathCategories  = "/v2/app_management/categories"
 )
@@ -45,6 +46,8 @@ const contractLogsApp = "zimaos-mcp"
 // contractRead is one GET covered by the live contract check (make contract).
 // Required lists dotted paths that must resolve in the response ("[]" = every array
 // element), taken from what our parsers read. An empty Path is the version probe.
+var upgradableFields = []string{"store_app_id", "title", "status", "type", "current_version", "target_version"}
+
 type contractRead struct {
 	Key, Path, Accept string
 	Required          []string
@@ -60,6 +63,7 @@ var contractReads = []contractRead{
 	{Key: "storage", Path: pathStorage, Required: []string{"data"}},
 	{Key: "raid", Path: pathRaid, Required: []string{"data"}},
 	{Key: "appgrid", Path: pathAppgrid, Required: []string{"data[].name", "data[].status"}},
+	{Key: "upgradable", Path: pathUpgradable, Required: []string{"data[].store_app_id", "data[].target_version"}},
 	{Key: "store_apps", Path: pathStoreApps, Required: []string{"data.list[].store_app_id"}},
 	{Key: "store_categories", Path: pathCategories, Required: []string{"data[].id", "data[].name", "data[].count"}},
 	{Key: "store_app", Path: pathStoreApp(contractStoreApp), Required: []string{"data.store_app_id", "data.title", "data.apps"}},
