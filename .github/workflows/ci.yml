@@ -27,5 +27,5 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-      - uses: extractions/setup-just@v3
+      - uses: extractions/setup-just@v4
       - run: just test
